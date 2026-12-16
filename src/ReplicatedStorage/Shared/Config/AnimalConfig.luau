@@ -26,6 +26,7 @@ export type Animal = {
 	flightTime: number?, -- seconds of stamina in the air (flyers only)
 	ability: string, -- short: it is one line on a phone card
 	eats: string,
+	diet: { string }?, -- GrowConfig food Diet groups this animal eats (set from DIET below)
 	color: Color3,
 	art: string,
 }
@@ -79,9 +80,28 @@ local list: { Animal } = {
 		ability = "Slowing roar", eats = "Tier 4-5 animals", color = rgb(90, 120, 80), art = "" },
 }
 
+-- What each animal eats from the ground (GrowConfig.Food Diet groups). Meat also comes from biting smaller animals.
+local DIET: { [string]: { string } } = {
+	Mouse = { "Plant", "Bug" },
+	Rabbit = { "Plant" },
+	Sparrow = { "Bug", "Plant" },
+	Fox = { "Meat", "Egg", "Bug" },
+	Crow = { "Egg", "Bug", "Meat", "Plant" },
+	Wolf = { "Meat", "Egg" },
+	Owl = { "Meat", "Bug" },
+	Boar = { "Plant", "Bug", "Meat" },
+	Bear = { "Fish", "Plant", "Meat" },
+	Eagle = { "Fish", "Meat" },
+	Crocodile = { "Fish", "Meat" },
+	Elephant = { "Plant" },
+	Dragon = { "Meat", "Fish" },
+	TRex = { "Meat" },
+}
+
 AnimalConfig.Animals = {} :: { [string]: Animal }
 AnimalConfig.ByTier = {} :: { [number]: { Animal } }
 for _, a in list do
+	a.diet = DIET[a.id] or { "Plant" }
 	AnimalConfig.Animals[a.id] = a
 	local t = AnimalConfig.ByTier[a.tier] or {}
 	table.insert(t, a)
