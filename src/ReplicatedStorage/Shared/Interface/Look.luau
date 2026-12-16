@@ -7,6 +7,7 @@
 	  look:Stow(on)                        the strip leaves / returns (the evolve screen owns the screen)
 	  look:Evolve / Clock / Picked         the evolve choice (Interface/Evolve)
 	  look:Stamina / BuildPad / ShowPad    the flying animals' stamina pill and touch pad (Interface/Flight)
+	  look:Purse / Coins / Shop / ...      the coin purse and the camp shop (Interface/Shop)
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -16,6 +17,7 @@ local Art = require(script.Parent.Art)
 local Evolve = require(script.Parent.Evolve)
 local Flight = require(script.Parent.Flight)
 local Kit = require(script.Parent.Kit)
+local Shop = require(script.Parent.Shop)
 local Styles = require(script.Parent.HudStyles)
 
 local V, px = Vector2.new, Kit.Px
@@ -24,7 +26,7 @@ local C, S = LookConfig.Color, LookConfig.Shape
 
 local Look = {}
 Look.__index = Look
-for _, part in { Evolve, Flight } do
+for _, part in { Evolve, Flight, Shop } do
 	for name, method in part do
 		Look[name] = method
 	end

@@ -241,3 +241,22 @@
 - ShopConfig / ShopService: Double XP (150, 5 min), Long Snout reach x1.4 (100, 5 min), Survivor Charm (400, keep your animal on the next death, max 3, saved in data.Charms). Bridges ShopBuy { Id } -> ShopResult { Id, Ok, Reason }. Rook builds the screen + coin counter.
 - Playtested (solo): Mouse skipped meat, ate seeds (+4 XP, +1 coin); fish 80/80 at the pond; buying XpBoost + Survivor worked (prices set to 1 for the test, restored); Rabbit died with a charm and stayed a Rabbit, charm used.
 - Gotcha: execute_luau requires get their own module copies (DataService there has no profiles), so test purchases through the real bridges, not by calling services from the command bar.
+
+## 2026-12-16: the camp shop in the game's own interface (on Atlas's ShopService, relay/633)
+- `Interface/Shop.luau` (mixed into Look), knobs in `InterfaceConfig.Shop`, look pieces in HudStyles (`Coin`,
+  `PriceButton`, `CloseButton`, `Meter`), host in `InterfaceController` (the only part that reads attributes / fires).
+- HUD: a coin purse top left (player attribute `Cash` = DataConfig.Currency) with a Sun "Shop" button; B opens and
+  closes it, Esc / the cross / gamepad B close it. An evolve offer closes the shop and takes the screen.
+- Screen: plain dim over the live game (Preston's rule), "Camp Shop" + wallet, one camp card per ShopConfig item:
+  picture in a dusk window, kind chip (5 MIN BOOST / CHARM), name, blurb, status (boost: "4:48 left" and a meter of
+  the stack; charm: "You have n / Max" and pips) and the Sun price block. It goes slate when you can't afford it or
+  are full; a press then shakes the card and says "Need N more" / "Full" without asking the server.
+- `ShopBuy { Id }` -> `ShopResult { Id, Ok, Reason }`: Ok pops the picture, throws fireflies and plays Purchase;
+  a server refusal shows its reason the same way.
+- Gotcha: ClipsDescendants does nothing inside a rotated frame, so HudStyles.Bar (a clipped window) draws full in a
+  tilted card. Use `HudStyles.Meter` (sizes the fill) there.
+- Gotcha: a 30 Hz refresh repaints the price block, so the refusal word needs a hold (`Shop.Shake.Hold`).
+- Proof: `docs/proof/shop-desktop.mp4` (open by the HUD button, two buys 320 -> 170 -> 70, a refused charm, close),
+  `shop-desktop-bought.png`, `shop-phone-refused.png`, `shop-phone-bought.png` (iPhone 13). Saved as version 35.
+- Open: Forge's roughness maps (the matte re-import) have not arrived; `import_props` / `import_animals` still make
+  SmoothPlastic + colour map only.

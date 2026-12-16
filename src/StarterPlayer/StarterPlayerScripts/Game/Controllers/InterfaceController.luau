@@ -9,12 +9,15 @@
 	  flight     FlightController.State -> look:Stamina (the pill over the XP strip) and look:ShowPad; the pad lives in
 	             its own ScreenGui "FlightPad" on the device safe area, in real px, and FlightController.Pad binds its
 	             buttons to the Up / Down actions
+	  shop       the purse shows the coin attribute (InterfaceConfig.Shop.Coin); its button (or the B key) opens the
+	             shop; a card press -> ShopBuy { Id }; ShopResult { Id, Ok, Reason } -> look:Bought
 	Does nothing while InterfaceConfig.NewUI is false (the old pack screens run instead).
 ]]
 local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local AnimalConfig = require(ReplicatedStorage.Shared.Config.AnimalConfig)
@@ -25,6 +28,7 @@ local Art = require(ReplicatedStorage.Shared.Interface.Art)
 local Kit = require(ReplicatedStorage.Shared.Interface.Kit)
 local Look = require(ReplicatedStorage.Shared.Interface.Look)
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
+local ShopConfig = require(ReplicatedStorage.Shared.Config.ShopConfig)
 local Scheduler = require(ReplicatedStorage.Shared.Modules.Scheduler)
 local FlightController = require(script.Parent.FlightController)
 local SoundController = require(script.Parent.SoundController)
@@ -105,6 +109,7 @@ end
 
 local function open(payload)
 	closed()
+	InterfaceController.CloseShop() -- an evolve offer takes the screen from the shop
 	offer = payload
 	showOffer()
 	clock = Scheduler.Bind("InterfaceEvolveClock", "Gui", function()
@@ -119,6 +124,44 @@ function InterfaceController.Pick(id: string)
 	Net.Get("EvolveChoose"):Fire({ OfferId = offer.Id, Animal = id })
 	closed()
 	look:Picked(id)
+end
+
+-- the shop (Interface/Shop, server: ShopService). Your coins and what you have are player attributes
+local shopTick -- Scheduler job while the shop is open
+
+function InterfaceController.Coins(): number
+	return player:GetAttribute(Config.Shop.Coin) or 0
+end
+
+function InterfaceController.Have(item)
+	if item.Kind == "Boost" then
+		local ends = player:GetAttribute(item.Attribute)
+		return { Left = if typeof(ends) == "number" then math.max(0, ends - Workspace:GetServerTimeNow()) else 0 }
+	end
+	return { Count = player:GetAttribute(Config.Shop.Charm .. item.Id) or 0 }
+end
+
+function InterfaceController.Buy(id: string)
+	Net.Get("ShopBuy"):Fire({ Id = id })
+end
+
+function InterfaceController.OpenShop()
+	if offer or shopTick then -- the evolve choice owns the screen
+		return
+	end
+	look:Shop(ShopConfig.Items)
+	shopTick = Scheduler.Bind("InterfaceShop", "Gui", function()
+		look:ShopTick()
+	end)
+end
+
+function InterfaceController.CloseShop()
+	if not shopTick then
+		return
+	end
+	shopTick:Stop()
+	shopTick = nil
+	look:CloseShop()
 end
 
 function InterfaceController.Start()
@@ -141,6 +184,27 @@ function InterfaceController.Start()
 		fit()
 		if offer then -- an open choice is laid out again for the new shape
 			showOffer()
+		end
+		if shopTick then
+			look:Shop(ShopConfig.Items)
+		end
+	end)
+
+	look:Purse()
+	look:Coins(InterfaceController.Coins())
+	player:GetAttributeChangedSignal(Config.Shop.Coin):Connect(function()
+		look:Coins(InterfaceController.Coins())
+	end)
+	Net.Get("ShopResult"):Connect(function(payload)
+		look:Bought(payload.Id, payload.Ok, payload.Reason)
+	end)
+	UserInputService.InputBegan:Connect(function(input, used)
+		if not used and input.KeyCode == Config.Shop.Purse.Key then
+			if shopTick then
+				InterfaceController.CloseShop()
+			else
+				InterfaceController.OpenShop()
+			end
 		end
 	end)
 
