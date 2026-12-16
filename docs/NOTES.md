@@ -27,3 +27,14 @@
 - Atlas's `GrowConfig` in Studio had no `Tiers` when I tested (GrowService never mirrored EvoXp), so the videos
   drive `EvoXp` / `ReadyToEvolve` by hand from the server.
 - Next: Animal Index screen; remove the kit Inventory topbar button; themed music.
+
+## 2026-12-15: Forge's animals in the place
+- `ServerStorage.Animals.<Mouse|Rabbit|Sparrow|Fox|Crow>`, built by `tools/import_animals.luau` from Forge's JSON mesh
+  dumps. Re-run it for one name to swap in a repaint. Paint is per-face vertex colour on uploaded meshes (no texture);
+  keep `MeshPart.Color` white.
+- Rig: anchored invisible `Root` (PrimaryPart, at ground level under the animal) -> Motor6D `Body1` -> `Body1`; every
+  other Motor6D is named after its child part and sits inside the parent part. Front -Z, up +Y, L parts on -X.
+  Joint frames are unrotated: X = pitch, Y = yaw, Z = roll / wing flap.
+- Forge's dumps come from Blender with +Y forward and the L parts on +X, so the importer mirrors (-x, z, -y). A plain
+  rotation would put `LegL` on the animal's right.
+- The meshes were uploaded by the Studio user on this PC (409532794); the place owner is 10093357044.
