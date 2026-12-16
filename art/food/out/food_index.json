@@ -1,0 +1,121 @@
+{
+ "foods": {
+  "Seeds": {
+   "slot": [
+    1.2,
+    1.2,
+    0.6
+   ],
+   "tris": 308,
+   "eatenBy": [
+    "Mouse",
+    "Sparrow"
+   ]
+  },
+  "Berries": {
+   "slot": [
+    1.2,
+    1.2,
+    1.0
+   ],
+   "tris": 348,
+   "eatenBy": [
+    "Mouse",
+    "Sparrow",
+    "Crow",
+    "Boar"
+   ]
+  },
+  "Clover": {
+   "slot": [
+    1.4,
+    1.4,
+    0.9
+   ],
+   "tris": 304,
+   "eatenBy": [
+    "Rabbit"
+   ]
+  },
+  "Carrot": {
+   "slot": [
+    2.2,
+    1.2,
+    0.8
+   ],
+   "tris": 188,
+   "eatenBy": [
+    "Rabbit",
+    "Boar"
+   ]
+  },
+  "Beetle": {
+   "slot": [
+    1.4,
+    1.2,
+    0.6
+   ],
+   "tris": 280,
+   "eatenBy": [
+    "Sparrow",
+    "Crow",
+    "Mouse",
+    "Owl"
+   ]
+  },
+  "Worm": {
+   "slot": [
+    1.4,
+    0.8,
+    0.4
+   ],
+   "tris": 128,
+   "eatenBy": [
+    "Sparrow",
+    "Crow"
+   ]
+  },
+  "Egg": {
+   "slot": [
+    0.8,
+    0.8,
+    0.8
+   ],
+   "tris": 136,
+   "eatenBy": [
+    "Crow",
+    "Fox"
+   ]
+  },
+  "Fish": {
+   "slot": [
+    1.6,
+    0.9,
+    0.5
+   ],
+   "tris": 168,
+   "eatenBy": [
+    "Fox",
+    "Crow",
+    "Owl",
+    "Wolf"
+   ]
+  },
+  "Meat": {
+   "slot": [
+    1.8,
+    1.0,
+    0.8
+   ],
+   "tris": 196,
+   "eatenBy": [
+    "Fox",
+    "Wolf",
+    "Owl",
+    "Crow"
+   ]
+  }
+ },
+ "maps": "<Name>_Color.png (sRGB) + <Name>_Roughness.png (linear, 0.85-1.0): SurfaceAppearance ColorMap + RoughnessMap, no MetalnessMap",
+ "axes": "Blender +Z up = Roblox +Y, Blender Y = Roblox -Z, origin = base centre on the ground, triUVs v-up (1-v)"
+}
