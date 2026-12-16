@@ -181,3 +181,23 @@ Tier 4 to 6 animals have no ability yet, and no button shows for them (checked w
 - No ability for tiers 4 to 6 yet (Wolf, Owl and Boar are coming from Forge).
 - The Up / Down / ability buttons have not been tried with a real finger. The UI is built on the GameUI pack style,
   but there is no phone screenshot from this PC (its viewport doesn't draw).
+
+# Codex review fixes (Atlas, 2026-12-16, place v42)
+
+1. **The Fox eats fish** (`AnimalConfig.Diets.Fox` adds "Fish"; the menu text says "Mice, eggs, fish"). The pond's
+   2x XP had no tier-3 eater. Tested: at the pond the Fox ate 2 fish and got +140 XP and +10 coins (35 x 2 each).
+2. **Only the killing bite pays** (`PreyService.bite`). The old `Humanoid.Died` + `lastBite` payout is gone. Tested: a
+   bite takes a 200-hp mouse to 130, then something else kills it: +0 for the Fox. A bite that kills pays (+5 coins,
+   +30 XP for a Mouse).
+3. **Every kill of the same player restarts the RepeatKill clock, paid or not** (`PreyService.pays`). Tested in a
+   2-player game with RepeatKill set to 20: kills at 0, 15 and 30 s paid nothing, and 52 s paid. The old clock
+   only restarted on paid kills, so it would have paid at 30.
+4. **HUNTED shows at once within Hunted / 2 (15 studs)**, and from 15 to 30 studs it still needs the hunter to be
+   closing in. The 1.5 s hold now also runs past 30 studs (`PreyController.update`). Tested with a 2-player game and
+   a solo NPC Wolf. When the hunter appeared at 12 studs, the warning showed on the first frame. After it jumped to
+   40 studs, the warning held 1.5 s and then hid. A hunter closing from 29 studs turned the warning on at 27.
+5. **The front-only check runs at any distance above 0** (`inFront`: below 1e-3 studs counts as on top; it was
+   1 stud before). Tested: prey 0.5 studs behind gets no bite in 2.5 s, and prey 0.5 studs in front gets bitten.
+
+Gotcha: the new `bite()` function and the wind-up local in `land()` first shared a name, and every bite errored
+with "attempt to call a table value". That local is now `windup`.

@@ -118,15 +118,22 @@ local function update()
 					local pop = math.max(0, 1 - since / Config.Warn)
 					entry.Gui.Size = UDim2.fromOffset(46 + 18 * pop, 46 + 18 * pop)
 					entry.Label.TextColor3 = color
-					if them.tier > me.tier and gap <= S.Hunted then
-						-- closing = nearer than a quarter second ago; very close always counts; the warning holds Hold s
-						local sample = lastGap[other.Model]
+					if them.tier > me.tier then
+						-- within Hunted / 2 it warns at once; within Hunted it warns when nearer than a quarter second
+						-- ago; the warning then holds Hold seconds even if the predator drops back past Hunted
 						local now = os.clock()
-						if not sample or now - sample.At >= 0.25 then
-							if sample and (gap < sample.Gap - 0.3 or gap <= S.Hunted / 2) then
-								holdUntil[other.Model] = now + S.Hold
+						if gap <= S.Hunted / 2 then
+							holdUntil[other.Model] = now + S.Hold
+						elseif gap <= S.Hunted then
+							local sample = lastGap[other.Model]
+							if not sample or now - sample.At >= 0.25 then
+								if sample and gap < sample.Gap - 0.3 then
+									holdUntil[other.Model] = now + S.Hold
+								end
+								lastGap[other.Model] = { Gap = gap, At = now }
 							end
-							lastGap[other.Model] = { Gap = gap, At = now }
+						else
+							lastGap[other.Model] = nil
 						end
 						if (holdUntil[other.Model] or 0) > now and gap < hunterGap then
 							hunter, hunterGap = theirRoot, gap
