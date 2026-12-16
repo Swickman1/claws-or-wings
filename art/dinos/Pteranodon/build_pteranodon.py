@@ -1443,7 +1443,7 @@ def build_studio(rig):
 
 FRAMING = {  # camera offset from Root, aim offset from Root
     "ground": (V((3.6, 3.4, 1.55)), V((0, 0.35, 0.62))),
-    "air": (V((6.2, 6.2, 2.4)), V((0, 0.2, 0.55))),
+    "air": (V((8.6, 8.6, 3.4)), V((0, 0.1, 0.75))),  # the whole 7 m span stays in frame
 }
 
 
@@ -1533,12 +1533,12 @@ def setup_clip(name, repeats):
     air = name in ("Flap", "Glide", "Dive")
     off, aim = FRAMING["air" if air or name in ("TakeOff", "Land") else "ground"]
     if name in ("TakeOff", "Land"):
-        off, aim = V((5.2, 5.6, 1.9)), V((0, 0.4, 0.9))
+        off, aim = V((7.0, 7.4, 2.4)), V((0, 0.3, 0.8))
     cam = bpy.data.objects["Cam"]
     cam.location = off
     bpy.data.objects["CamAim"].location = aim
     follow = bpy.data.objects["CamFollow"]
-    follow.constraints[0].use_z = name not in ("TakeOff", "Land")
+    follow.constraints[0].use_z = True  # the camera rides up with the take-off / down with the landing
     return total
 
 
