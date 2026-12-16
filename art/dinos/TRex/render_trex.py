@@ -30,32 +30,49 @@ def setup():
         if hasattr(ee, attr):
             setattr(ee, attr, val)
     scene.view_settings.view_transform = "AgX"
-    scene.view_settings.look = "AgX - Medium High Contrast"
-    # world
-    w = bpy.data.worlds.new("Studio")
+    scene.view_settings.look = "AgX - Base Contrast"
+    # world: photographed sky (Poly Haven CC0, art/dinos/env) for real ambient light and reflections
+    env = os.path.join(HERE, "..", "env")
+    w = bpy.data.worlds.new("Sky")
     scene.world = w
     w.use_nodes = True
-    bg = w.node_tree.nodes["Background"]
-    bg.inputs["Color"].default_value = (0.52, 0.55, 0.6, 1)
-    bg.inputs["Strength"].default_value = 0.38
-    # floor
+    nt = w.node_tree
+    bg = nt.nodes["Background"]
+    et = nt.nodes.new("ShaderNodeTexEnvironment")
+    et.image = bpy.data.images.load(os.path.join(env, "kloofendal_48d_partly_cloudy_puresky_2k.hdr"))
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Rotation"].default_value[2] = math.radians(-60)
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    nt.links.new(tc.outputs["Generated"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], et.inputs["Vector"])
+    nt.links.new(et.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = 0.9
+    # ground: scanned forest floor, 4 m tiles
     bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 60, 0))
     fl = bpy.context.active_object
     fl.name = "Floor"
-    m = bpy.data.materials.new("Floor")
+    m = bpy.data.materials.new("Ground")
     m.use_nodes = True
     nt = m.node_tree
     b = nt.nodes["Principled BSDF"]
     tc = nt.nodes.new("ShaderNodeTexCoord")
-    ck = nt.nodes.new("ShaderNodeTexChecker")
-    ck.inputs["Scale"].default_value = 400 / 2.0
-    ck.inputs["Color1"].default_value = (0.36, 0.36, 0.35, 1)
-    ck.inputs["Color2"].default_value = (0.33, 0.33, 0.32, 1)
-    nt.links.new(tc.outputs["UV"], ck.inputs["Vector"])
-    nt.links.new(ck.outputs["Color"], b.inputs["Base Color"])
-    b.inputs["Roughness"].default_value = 0.9
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (100, 100, 1)
+    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+    def tex(fn, non_color):
+        t = nt.nodes.new("ShaderNodeTexImage")
+        t.image = bpy.data.images.load(os.path.join(env, fn))
+        if non_color:
+            t.image.colorspace_settings.name = "Non-Color"
+        nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
+        return t
+    nt.links.new(tex("forest_ground_04_diff_2k.jpg", False).outputs["Color"], b.inputs["Base Color"])
+    nt.links.new(tex("forest_ground_04_rough_2k.jpg", True).outputs["Color"], b.inputs["Roughness"])
+    nm = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(tex("forest_ground_04_nor_gl_2k.jpg", True).outputs["Color"], nm.inputs["Color"])
+    nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
     fl.data.materials.append(m)
-    # lights
+    # one warm low sun across the body (side light shows the scales), the sky does the fill
     def sun(name, rot, energy, col, angle):
         d = bpy.data.lights.new(name, "SUN")
         d.energy = energy
@@ -65,12 +82,23 @@ def setup():
         scene.collection.objects.link(o)
         o.rotation_euler = [math.radians(a) for a in rot]
         return o
-    sun("Key", (50, 0, 125), 5.0, (1.0, 0.95, 0.88), 6)
-    sun("Fill", (65, 0, -40), 0.9, (0.75, 0.85, 1.0), 25)
-    sun("Rim", (35, 0, -150), 2.6, (1.0, 0.97, 0.92), 4)
+    sun("Sun", (58, 0, 140), 4.2, (1.0, 0.92, 0.8), 1.5)
+    if os.environ.get("TREX_CYCLES"):
+        r.engine = "CYCLES"
+        scene.cycles.device = "GPU"
+        scene.cycles.samples = 160
+        scene.cycles.use_denoising = True
+        try:
+            pr = bpy.context.preferences.addons["cycles"].preferences
+            pr.compute_device_type = "OPTIX"
+            pr.get_devices()
+            for d in pr.devices:
+                d.use = True
+        except Exception as e:
+            print("GPU setup", e)
     # camera, riding the Root bone's travel
     cd = bpy.data.cameras.new("Cam")
-    cd.lens = 35
+    cd.lens = 50
     cam = bpy.data.objects.new("Cam", cd)
     scene.collection.objects.link(cam)
     scene.camera = cam
@@ -84,7 +112,7 @@ def setup():
     return cam, piv
 
 
-def aim(cam, pos, target, lens=35):
+def aim(cam, pos, target, lens=50):
     cam.location = pos
     cam.data.lens = lens
     d = Vector(target) - Vector(pos)
@@ -101,7 +129,7 @@ def use(clip):
     scene.frame_start, scene.frame_end = int(a), int(b) - 1  # last key = first key of the next loop
 
 
-HERO = ((11.8, 8.6, 4.4), (0, 0.2, 2.6))
+HERO = ((13.5, 10.5, 2.3), (0, 0.4, 2.7))
 
 
 def still(path):
@@ -148,7 +176,7 @@ elif mode == "stills":
     use(clip)
     aim(cam, *HERO)
     if len(args) > 3:
-        aim(cam, eval(args[3]), eval(args[4]))
+        aim(cam, eval(args[3]), eval(args[4]), float(args[5]) if len(args) > 5 else 50)
     for f in [int(x) for x in args[2].split(",")]:
         scene.frame_set(f)
         still(os.path.join(HERE, "qa", f"{clip}_{f:03d}.png"))
