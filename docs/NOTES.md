@@ -38,6 +38,24 @@
 - Forge's dumps come from Blender with +Y forward and the L parts on +X, so the importer mirrors (-x, z, -y). A plain
   rotation would put `LegL` on the animal's right.
 - The meshes were uploaded by the Studio user on this PC (409532794); the place owner is 10093357044.
+- 2026-12-15 re-import: all five swapped for Forge's fur repaint (thread 2819; Sparrow/Crow Body1 +32 tris). Paint
+  is still per-face `triColors`. The dumps now also carry `triUVs` (Blender v-up, use 1-v), but no colour map images
+  were shared, so the UVs aren't used yet. Get the PNGs from Forge, then add a texture path to the importer.
+- Getting relay attachments to disk: `Corex.exe download <att_id>` saves into the current folder. Run the importer
+  through the robloxstudio MCP: plugin HttpService works there with `HttpEnabled` off. The Roblox_Studio MCP blocks
+  localhost through its HTTP allowlist.
+
+## 2026-12-15: Evolve offer dies with the body (Codex bug 3)
+- `EvolveService`: Humanoid.Died while choosing clears the pending offer and fires `EvolveCancel` (client closes the
+  cards). `ReadyToEvolve` stays true, so GrowService skips the death drop and the new body gets a fresh 20 s offer.
+  Playtested: killed at 1 s, respawned at 4.3 s, evolved at 24.3 s (the old offer's 21 s deadline did nothing).
+- Offer ids (Codex's replay bug): each `EvolveOffer` carries `Id` (server counter); `EvolveChoose` is
+  `{ OfferId, Animal }` and the server drops a pick whose OfferId isn't the open offer's. Playtested: offer 1
+  (Rabbit,Sparrow), died, offer 2 (Rabbit,Sparrow), pick sent with OfferId 1 -> still Mouse; a real
+  `InterfaceController.Pick` on offer 2 -> Sparrow. Saved v26.
+- `InterfaceController` now listens to `EvolveCancel` -> `look:Withdraw()` (all cards sink, no winner). Playtested:
+  cards gone 1 s after death.
+
 ## 2026-12-15: the look (Preston's correction)
 - Preston: "I didnt mean just copy hide and seeks style this game should have a completley unique simplistic wildlife
   look to it but the quality should match deadly hide and seek". DHS = the METHOD and quality bar (Kit, Mover, stage,
@@ -106,3 +124,21 @@
 - Open: the touch press itself was checked by binding (Up/Down -> FlightPad buttons), not by a real finger.
   "Land to eat" no longer shows on the HUD the whole flight; the spec wants it once per airborne eat attempt (eat
   code, Atlas).
+## 2026-12-16: Forge's 14 scenery props in ServerStorage.Props
+- `tools/import_props.luau` (new; same method as `import_animals.luau`): one anchored, textured MeshPart per prop,
+  named as in Forge's `props_index.json`. Kind is in the `Kind` attribute and the mesh asset id in `MeshAssetId`.
+  The pivot is the base centre (`PivotOffset`), so `place_props` can `PivotTo(slot CFrame)`.
+- Axis map: (x, y, z) -> (x, z, -y). This is a plain rotation (the animal dumps mirror; these don't). UV = (u, 1 - v).
+  Winding still comes from the signed volume, and UVs follow their swapped corners.
+- Collision: Tree / Perch use Default (walk under canopies, land on the cross-branch); Rock / Log / Stump use Hull;
+  Bush / Flowers / Reeds are CanCollide off. Everything is CanTouch off.
+- Colour maps were uploaded with Studio's `upload_image`. The ids are in the import calls below (save in case of a
+  re-import):
+  Tree_Oak 140458531402847, Tree_Pine 125760638009451, Tree_Birch 129770832637605, Rock_A 104065233098989,
+  Rock_B 89595539615304, Rock_C 81536122167939, Log 74064178780448, Stump 104876666265109, Perch 138360641350955,
+  Bush_A 106159828937614, Bush_B 94666719130465, Bush_C 136237478614137, Flowers 95353253579131, Reeds 136944039719565.
+- Checked: every size matches Forge's dump bounds (asserted to 0.02 studs). All 14 are anchored and textured, with
+  the right collision. Saved as version 28 (not published).
+- NOT checked by eye: Studio's 3D viewport rendered nothing (edit and playtest, both MCP connectors), so the UV
+  orientation hasn't been seen in Roblox yet. First look: when Atlas's place_props screenshots come in.
+- Gotcha: a local file server for Studio must send PNGs as bytes (reading them as utf8 corrupts them).

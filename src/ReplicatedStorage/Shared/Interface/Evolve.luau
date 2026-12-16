@@ -7,6 +7,7 @@
 	                                                 left = seconds still on the clock, seconds = the whole choice
 	  look:Clock(left)                               the host calls it every frame while the choice is open
 	  look:Picked(id)                                that card wins: the others sink behind the hills, then the screen closes
+	  look:Withdraw()                                the offer is void (died): all cards sink, no winner
 ]]
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -228,6 +229,34 @@ function E:Picked(id: string)
 		self:Stow(false)
 		self.Host.Alone(false)
 	end)
+end
+
+-- the offer is void (died while choosing): every card drops away and the screen closes, no winner
+function E:Withdraw()
+	local c, P = self.Choice, Config.Evolve.Pick
+	if not c or c.Done then
+		return
+	end
+	c.Done = true
+	self.Choice = nil
+	if c.Keys then
+		c.Keys:Disconnect()
+	end
+	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(c.Root) then
+		GuiService.SelectedObject = nil
+	end
+	for _, card in c.Cards do
+		card.Button:Destroy()
+		card.Sway:Cancel()
+		Kit.Tween(card.Slot, P.Sink, { Position = card.Slot.Position + px(0, P.Fall), Rotation = P.Tilt * card.Side }, "Quart", "In")
+	end
+	c.Back.Leave(Config.Evolve.Close)
+	c.HeadMover:To({ Y = Config.Evolve.Title.Enter })
+	task.delay(P.Sink, function()
+		c.Root:Destroy()
+	end)
+	self:Stow(false)
+	self.Host.Alone(false)
 end
 
 return E

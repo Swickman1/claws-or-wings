@@ -51,7 +51,7 @@ local gui: ScreenGui, stage: Frame, scale: UIScale
 local look
 local shownAnimal: string? = nil
 local shownXp = 0
-local offer: { Options: { string }, Deadline: number }? = nil
+local offer: { Id: number, Options: { string }, Deadline: number }? = nil -- Id goes back with the pick
 local clock -- Scheduler job while an offer is open
 
 local function fit()
@@ -116,7 +116,7 @@ function InterfaceController.Pick(id: string)
 	if not offer then
 		return
 	end
-	Net.Get("EvolveChoose"):Fire({ Id = id })
+	Net.Get("EvolveChoose"):Fire({ OfferId = offer.Id, Animal = id })
 	closed()
 	look:Picked(id)
 end
@@ -156,6 +156,13 @@ function InterfaceController.Start()
 		if offer then -- the server chose (time ran out)
 			closed()
 			look:Picked(payload.To)
+		end
+	end)
+	-- taste-ok: one-client-connect EvolveController returns at the top of Start while InterfaceConfig.NewUI
+	Net.Get("EvolveCancel"):Connect(function()
+		if offer then -- died while choosing: the cards go without a pick
+			closed()
+			look:Withdraw()
 		end
 	end)
 	Net.Get("EvolveReady"):Fire({})
