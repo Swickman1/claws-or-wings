@@ -9,6 +9,8 @@
 	  flight     FlightController.State -> look:Stamina (the pill over the XP strip) and look:ShowPad; the pad lives in
 	             its own ScreenGui "FlightPad" on the device safe area, in real px, and FlightController.Pad binds its
 	             buttons to the Up / Down actions
+	  ability    AbilityController.State -> look:Ability (the round button in the FlightPad gui, bound by
+	             AbilityController.Button; a press pops it)
 	  shop       the purse shows the coin attribute (InterfaceConfig.Shop.Coin); its button (or the B key) opens the
 	             shop; a card press -> ShopBuy { Id }; ShopResult { Id, Ok, Reason } -> look:Bought
 	Does nothing while InterfaceConfig.NewUI is false (the old pack screens run instead).
@@ -30,6 +32,7 @@ local Look = require(ReplicatedStorage.Shared.Interface.Look)
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
 local ShopConfig = require(ReplicatedStorage.Shared.Config.ShopConfig)
 local Scheduler = require(ReplicatedStorage.Shared.Modules.Scheduler)
+local AbilityController = require(script.Parent.AbilityController)
 local FlightController = require(script.Parent.FlightController)
 local SoundController = require(script.Parent.SoundController)
 
@@ -236,10 +239,15 @@ function InterfaceController.Start()
 	pad.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	pad.Parent = player.PlayerGui
 	FlightController.Pad(look:BuildPad(pad))
+	AbilityController.Button(look:BuildAbility(pad))
+	player:GetAttributeChangedSignal("AbilityLocalUse"):Connect(function()
+		look:AbilityPop()
+	end)
 	Scheduler.Bind("InterfaceFlight", "Gui", function()
 		local state = FlightController.State
 		look:Stamina(state.Bird, state.Flying, state.Stamina)
 		look:ShowPad(state.Bird)
+		look:Ability(AbilityController.State)
 	end)
 
 	-- every picture is downloaded before its first draw

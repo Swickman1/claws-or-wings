@@ -260,3 +260,22 @@
   `shop-desktop-bought.png`, `shop-phone-refused.png`, `shop-phone-bought.png` (iPhone 13). Saved as version 35.
 - Open: Forge's roughness maps (the matte re-import) have not arrived; `import_props` / `import_animals` still make
   SmoothPlastic + colour map only.
+
+## Gameplay passes 1 and 2 (Atlas, 2026-12-16, place v37 / v39)
+
+Full notes and playtest results are in `docs/GAMEPLAY.md`.
+- **Pass 1:**
+  - Forge's real food meshes.
+  - Biome food, with dangerous areas paying more XP.
+  - Bite wind-up, front-only bites and escape protection.
+  - Danger markers and the HUNTED warning.
+  - Spawn shield, safest spawn and no repeat-kill reward.
+  - Retimed XP needs and the bite streak.
+- **Pass 2:**
+  - One ability per animal: Scurry, Dash, Burst Climb, Pounce, Food Call, on Q / X / a touch button.
+  - Gliding drains half the stamina.
+  - Perches refill twice as fast.
+  - Ridge updrafts.
+  - Each bird has its own flight tuning.
+- **Gotcha:** `SoundController` in Studio differs from git (an edit made only in Studio, not mine). Whoever owns it
+  should put it on disk.

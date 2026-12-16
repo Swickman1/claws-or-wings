@@ -44,6 +44,19 @@ return {
 		Sparks = { Count = 3, Size = 22, Reach = 46, Time = 0.6 }, -- fireflies thrown from the bar's tip on a gain
 	},
 
+	-- The animal's ability button (AbilityController.State, AbilityConfig), in the pad's safe-area ScreenGui, real px.
+	-- Right / Bottom = px from the safe edge to the button's centre: on touch it sits left of the jump / Up-Down pad.
+	Ability = {
+		Small = { Size = 62, Right = 145, Bottom = 70 },
+		Large = { Size = 96, Right = 250, Bottom = 180 },
+		Desktop = { Size = 78, Right = 70, Bottom = 120 },
+		Icon = 0.5, -- share of the button
+		Name = { Size = 15, H = 20, Gap = 4 }, -- the ability's name under the button
+		Num = 0.36, -- the seconds left, as a share of the button
+		Key = { Size = 15, W = 26, H = 24 }, -- the key chip (Q) on keyboard / pad
+		Pop = { From = 0.82, Time = 0.25 },
+	},
+
 	-- Flying animals (FlightController.State, FlightConfig): the stamina pill over the XP strip and the touch Up / Down pad
 	Flight = {
 		-- the pill: centred, Above px over the XP strip's top; Hide = how far it drops (and fades) while you walk

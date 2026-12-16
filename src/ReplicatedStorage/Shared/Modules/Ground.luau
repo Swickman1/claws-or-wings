@@ -35,4 +35,30 @@ function Ground.Under(root: BasePart, humanoid: Humanoid, gap: number): RaycastR
 	return nil
 end
 
+-- Is what you stand on (a Ground.Under hit) a perch (FlightConfig.PerchTag on the part or a model above it)?
+function Ground.Perched(hit: RaycastResult?): boolean
+	local at: Instance? = hit and hit.Instance
+	while at and at ~= workspace do
+		if CollectionService:HasTag(at, Flight.PerchTag) then
+			return true
+		end
+		at = at.Parent
+	end
+	return false
+end
+
+-- Is this point inside an updraft (a part tagged FlightConfig.UpdraftTag)?
+function Ground.Updraft(position: Vector3): BasePart?
+	for _, part in CollectionService:GetTagged(Flight.UpdraftTag) do
+		if part:IsA("BasePart") then
+			local local_ = part.CFrame:PointToObjectSpace(position)
+			local half = part.Size / 2
+			if math.abs(local_.X) <= half.X and math.abs(local_.Y) <= half.Y and math.abs(local_.Z) <= half.Z then
+				return part
+			end
+		end
+	end
+	return nil
+end
+
 return Ground

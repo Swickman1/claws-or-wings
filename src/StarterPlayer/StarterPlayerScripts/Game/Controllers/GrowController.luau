@@ -164,6 +164,53 @@ local function eat()
 	end
 end
 
+-- The Crow's Food Call (AbilityController): the `count` nearest pieces you can eat within `radius` studs get a gold
+-- marker for `seconds` (it goes with the piece when someone eats it). Returns how many were marked.
+function GrowController.Reveal(radius: number, count: number, seconds: number): number
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return 0
+	end
+	local now, found = animal(), {}
+	for _, piece in pieces do
+		local gap = (piece.Position - root.Position).Magnitude
+		if gap <= radius and GrowMath.CanEat(now, piece.Kind) then
+			table.insert(found, { Piece = piece, Gap = gap })
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.Gap < b.Gap
+	end)
+	for i = 1, math.min(count, #found) do
+		local holder = found[i].Piece.Part
+		local adornee = if holder:IsA("BasePart") then holder else holder:FindFirstChildWhichIsA("BasePart", true)
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "FoodCall"
+		gui.Size = UDim2.fromOffset(40, 40)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0)
+		gui.AlwaysOnTop = true
+		gui.LightInfluence = 0
+		gui.Adornee = adornee
+		local mark = Instance.new("TextLabel")
+		mark.BackgroundTransparency = 1
+		mark.Size = UDim2.fromScale(1, 1)
+		mark.Text = "✦"
+		mark.TextScaled = true
+		mark.TextColor3 = Color3.fromRGB(255, 220, 110)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 2
+		stroke.Color = Color3.fromRGB(60, 40, 20)
+		stroke.Parent = mark
+		mark.Parent = gui
+		gui.Parent = holder
+		task.delay(seconds, function()
+			gui:Destroy()
+		end)
+	end
+	return math.min(count, #found)
+end
+
 function GrowController.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "Food"

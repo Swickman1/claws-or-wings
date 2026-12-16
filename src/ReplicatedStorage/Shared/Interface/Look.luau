@@ -8,12 +8,14 @@
 	  look:Evolve / Clock / Picked         the evolve choice (Interface/Evolve)
 	  look:Stamina / BuildPad / ShowPad    the flying animals' stamina pill and touch pad (Interface/Flight)
 	  look:Purse / Coins / Shop / ...      the coin purse and the camp shop (Interface/Shop)
+	  look:BuildAbility / Ability          the animal's ability button (Interface/Ability)
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config.InterfaceConfig)
 local LookConfig = require(ReplicatedStorage.Shared.Config.LookConfig)
 local Art = require(script.Parent.Art)
+local Ability = require(script.Parent.Ability)
 local Evolve = require(script.Parent.Evolve)
 local Flight = require(script.Parent.Flight)
 local Kit = require(script.Parent.Kit)
@@ -26,7 +28,7 @@ local C, S = LookConfig.Color, LookConfig.Shape
 
 local Look = {}
 Look.__index = Look
-for _, part in { Evolve, Flight, Shop } do
+for _, part in { Ability, Evolve, Flight, Shop } do
 	for name, method in part do
 		Look[name] = method
 	end

@@ -8,6 +8,8 @@
 	Shielded (EvolveShield, SpawnShieldUntil) or choosing (ReadyToEvolve) animals are skipped as prey; a fresh
 	character spawns on the spawn furthest from its predators with Spawn.Shield seconds of SpawnShieldUntil,
 	which ends the moment it starts a bite itself. A flyer must be on the ground to bite.
+	A pouncing Fox (PounceUntil, AbilityService) bites the first thing in AbilityConfig Reach x its reach at once: no
+	wind-up, no facing check, ground or not; the pounce ends with that bite.
 ]]
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -24,6 +26,7 @@ local Net = require(ReplicatedStorage.Shared.Modules.Net)
 local GrowService = require(script.Parent.GrowService)
 local DataService = require(script.Parent.DataService)
 local ShopConfig = require(ReplicatedStorage.Shared.Config.ShopConfig)
+local AbilityConfig = require(ReplicatedStorage.Shared.Config.AbilityConfig)
 
 local PreyService = {}
 
@@ -81,8 +84,18 @@ local function biteable(prey: Actor): boolean
 	return not shielded(prey.Owner) and (prey.Owner:GetAttribute("EscapeUntil") or 0) <= serverNow()
 end
 
-local function inReach(eater: Actor, prey: Actor): boolean
-	return prey.Animal.tier < eater.Animal.tier and (prey.Root.Position - eater.Root.Position).Magnitude <= reach(eater)
+local function inReach(eater: Actor, prey: Actor, scale: number?): boolean
+	return prey.Animal.tier < eater.Animal.tier
+		and (prey.Root.Position - eater.Root.Position).Magnitude <= reach(eater) * (scale or 1)
+end
+
+-- the Fox's pounce (AbilityService sets PounceUntil): its next bite skips the wind-up and the facing check
+local function pounceReach(eater: Actor): number?
+	if (eater.Owner:GetAttribute("PounceUntil") or 0) <= workspace:GetServerTimeNow() then
+		return nil
+	end
+	local ability = AbilityConfig.Animals[eater.Animal.id]
+	return if ability and ability.Reach then ability.Reach else 1
 end
 
 local function inFront(eater: Actor, prey: Actor): boolean
@@ -196,7 +209,21 @@ local function tick()
 		end
 	end
 	for _, eater in list do
-		if eater.Player and not pending[eater.Owner] and now - (lastBite[eater.Owner] or 0) >= Config.Cooldown
+		local pounce = eater.Player and pounceReach(eater)
+		if pounce and not pending[eater.Owner] then
+			-- mid-pounce the Fox need not be on the ground: the bite lands the moment something is in reach
+			for _, prey in list do
+				if inReach(eater, prey, pounce) and biteable(prey) then
+					eater.Owner:SetAttribute("PounceUntil", nil)
+					eater.Owner:SetAttribute("SpawnShieldUntil", nil)
+					lastBite[eater.Owner] = now
+					lastBiter[prey.Humanoid] = eater.Player
+					prey.Owner:SetAttribute("EscapeUntil", serverNow() + Config.Escape)
+					prey.Humanoid:TakeDamage(eater.Animal.bite * Config.HealthPer)
+					break
+				end
+			end
+		elseif eater.Player and not pending[eater.Owner] and now - (lastBite[eater.Owner] or 0) >= Config.Cooldown
 			and grounded(eater) then
 			for _, prey in list do
 				if inReach(eater, prey) and inFront(eater, prey) and biteable(prey) then

@@ -116,3 +116,68 @@ flashed red during both wind-ups.
 - No streak or biome-name UI yet (Rook's HUD); the `Streak` attribute and `GrowConfig.Biomes[...].Name` are ready.
 - Must-have 4 (an ability for each animal) and 7 (flight updrafts, perches, per-bird tuning) are not built yet.
 - No screenshots: this PC's Studio viewport doesn't draw. Forge's PC can capture the food on the ground.
+
+# Gameplay pass 2: abilities and better flight (Atlas, 2026-12-16, place v39)
+
+Branch `relay/634-in-fly-or-die-merge-rook-s-fork-branch-r` merges Rook's `rook-anim-shop` (Swickman1 fork, 70524d3:
+animations and the Camp Shop screen) with pass 1 above (`relay/638-…`, 5ac40f4). Both merges were clean and check.js
+passes. Before the push, Studio matched the merge on 247 of 248 existing scripts. The exception is `SoundController`,
+which is different in Studio and not in git (someone edited it in Studio only); I left it alone for its owner.
+
+## Abilities (Codex must-have 4): AbilityConfig, AbilityService, AbilityController, Interface/Ability
+
+How to use one: press Q (X on a gamepad) or tap the round button. On touch it sits left of the jump / Up-Down pad;
+on desktop it sits bottom right with a "Q" chip.
+
+How it works:
+- The client moves its own character at once.
+- The server keeps the real cooldown (`AbilityReadyAt`) and handles what other players feel.
+- A new animal starts with its ability ready.
+- During the cooldown, the Sun colour fills the button back up from the bottom with the seconds left in the middle.
+  The button pops when it is ready again.
+
+| Animal | Ability | Cooldown | What it does | Solo playtest |
+|---|---|---|---|---|
+| Mouse | Scurry | 7 s | WalkSpeed ×1.8 for 1.6 s | 8 → 14.4 → back to 8; a press during the cooldown did nothing; server cooldown 6.4 s left after 0.6 s |
+| Rabbit | Dash | 6 s | 75 studs/s along the look direction for 0.28 s | moved 27.7 studs forward in 0.5 s |
+| Sparrow | Burst Climb | 8 s | climbs 40 studs/s for 0.7 s, launches from the ground, +25 stamina (server too: `FlightService.Refund`) | flying from the ground, rose 26.9 studs in 0.8 s, no stamina spent |
+| Fox | Pounce | 8 s | a leap; for 1.2 s the next bite lands at once, ignores facing, reach ×1.5, off the ground too | prey 9 studs to the side: 0 bites in 1.5 s, then one instant bite on the pounce; `PounceUntil` cleared |
+| Crow | Food Call | 10 s | gold ✦ over the 12 nearest pieces it can eat within 90 studs, for 6 s | 12 marked, 0 left after 6.4 s |
+
+Tier 4 to 6 animals have no ability yet, and no button shows for them (checked with the Owl).
+
+## Flight (Codex must-have 7): FlightConfig, FlightController, FlightService, Ground
+
+- **Gliding drains half.** With no Up held (drifting or diving), stamina drains at `Glide` 0.5 of `Drain`. The
+  server drains fully only while the bird is actually rising (its velocity Y > 1), so it never spends less than
+  the client. Test: Sparrow gliding drained 6.25/s on the client and 6.45/s on the server, against 12.5 flapping.
+- **Perches refill twice as fast.** A bird standing on anything tagged `FlightPerch` (8 Perch props) refills at
+  `Perch` ×2, and `FlightController.State.Perched` shows it. Test on the client: 50.2/s on a perch, 25.1/s on the ground.
+  Test on the server: 49.2/s and 24.6/s.
+- **Ridge updrafts.** 7 invisible 60×140×60 columns tagged `Updraft` (`tools/map/updrafts.luau`): six along the
+  northern ridge's south face and one on the Lookout's south cliff. Rising feathers (the game's own feather art)
+  show where they are. Inside one, a bird rises an extra `Lift` 16 studs/s and spends no stamina, and the server
+  doesn't drain or cap it.
+  - Test: a Sparrow gliding in climbed about 13 studs/s with nothing pressed, and lost stamina only in the 0.5 s
+    outside the column.
+  - The first columns were 34 studs wide, and a gliding bird crossed one in 1.7 s, so they were widened to 60.
+- **Each bird has its own tuning.** New Sink / GlideSpeed values per bird:
+  - Sparrow turns faster (240).
+  - Owl: slow and floaty.
+  - Eagle: fast with wide turns.
+  - Dragon: heavy and climbs hard.
+  - Test: Owl gliding drained 3.50/s, sank 1.60/s and flew forward at 15.0 studs/s, exactly its row.
+
+## Testing gotchas
+
+- Use the `robloxstudio` MCP's `eval_client_runtime` / `eval_server_runtime`. They run inside the live game with
+  its loaded modules, so `require(...AbilityController).Use()` presses the real ability. `AbilityController.Use` is
+  public for this.
+- If you take stamina away only on the client in a test, the server's own count stays near 100, so its refill
+  looks slow. Lower it with `FlightService.Refund(player, -70)` on the server too.
+
+## Still open
+
+- No ability for tiers 4 to 6 yet (Wolf, Owl and Boar are coming from Forge).
+- The Up / Down / ability buttons have not been tried with a real finger. The UI is built on the GameUI pack style,
+  but there is no phone screenshot from this PC (its viewport doesn't draw).

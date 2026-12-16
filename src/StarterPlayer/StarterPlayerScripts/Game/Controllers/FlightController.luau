@@ -29,7 +29,7 @@ local flightHumanoid: Humanoid? -- the humanoid flight took AutoRotate from
 local jumpless: Humanoid? -- a bird's humanoid: Space is flight, never a jump (this also hides the touch jump button)
 local camDist: number?, savedZoom: { number }? = nil, nil
 
-FlightController.State = { Bird = false, Flying = false, Stamina = Config.Max }
+FlightController.State = { Bird = false, Flying = false, Stamina = Config.Max, Perched = false, Updraft = false }
 
 -- the Up / Down actions exist from the moment this module is required, so the interface can bind its pad in any order
 local context = Instance.new("InputContext")
@@ -105,8 +105,8 @@ local function bird()
 	return Config.Birds[animal.id] or Config.Birds[Config.Default]
 end
 
-local function onGround(_character: Model, root: BasePart, humanoid: Humanoid): boolean
-	return Ground.Under(root, humanoid, Config.FootGap) ~= nil
+local function onGround(_character: Model, root: BasePart, humanoid: Humanoid): RaycastResult?
+	return Ground.Under(root, humanoid, Config.FootGap)
 end
 
 local function stop()
@@ -154,6 +154,27 @@ local function turnToward(from: Vector3, to: Vector3, limit: number): Vector3
 end
 
 local heading, speed = Vector3.zAxis, 0
+local burstLeft, burstRise = 0, 0
+
+-- The Sparrow's Burst Climb (AbilityController): launches from the ground or kicks harder in the air for `seconds`,
+-- climbing at `rise` studs/s, and gives back `refund` stamina. Returns false when you are not a bird.
+function FlightController.Burst(rise: number, seconds: number, refund: number): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not (bird() and root and humanoid and humanoid.Health > 0) or player:GetAttribute("ReadyToEvolve") then
+		return false
+	end
+	stamina = math.min(Config.Max, stamina + refund)
+	burstLeft, burstRise = seconds, rise
+	if not flying then
+		local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+		heading = if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis
+		speed = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+		start(root, humanoid)
+	end
+	return true
+end
 
 local function publish(isBird: boolean)
 	local state = FlightController.State
@@ -188,10 +209,12 @@ local function step(dt: number)
 	if not flying then
 		grounded = if floor then grounded + dt else 0
 		if not floor then
-			stamina = math.max(0, stamina - tune.Drain * dt) -- off a ledge is airborne too
+			stamina = math.max(0, stamina - tune.Drain * Config.Glide * dt) -- off a ledge is airborne too (a glide)
 		elseif grounded >= Config.RefillDelay then
-			stamina = math.min(Config.Max, stamina + tune.Refill * dt)
+			local perch = if Ground.Perched(floor) then Config.Perch else 1
+			stamina = math.min(Config.Max, stamina + tune.Refill * perch * dt)
 		end
+		FlightController.State.Perched = floor ~= nil and Ground.Perched(floor)
 		if wantUp and not upWas and floor and not choosing and stamina >= Config.LaunchMin then
 			local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 			heading = if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis
@@ -201,23 +224,36 @@ local function step(dt: number)
 	else
 		grounded = 0
 		launchLeft -= dt
-		stamina = math.max(0, stamina - tune.Drain * dt)
-		local empty = stamina <= 0
+		burstLeft = math.max(0, burstLeft - dt)
+		local draft = Ground.Updraft(root.Position)
+		local climbing = (wantUp or launchLeft > 0) and not wantDown
+		-- an updraft carries you for free; climbing costs full stamina; drifting and diving only Glide of it
+		local drain = if draft or burstLeft > 0 then 0 elseif climbing then 1 else Config.Glide
+		stamina = math.max(0, stamina - tune.Drain * drain * dt)
+		local empty = stamina <= 0 and not draft
 		local wish = if choosing then Vector3.zero else humanoid.MoveDirection * Vector3.new(1, 0, 1)
 		local amount = math.min(wish.Magnitude, 1)
 		if amount > 0.15 then
 			heading = turnToward(heading, wish.Unit, math.rad(tune.Turn) * dt)
 		end
-		local target = if empty then Config.EmptySpeed elseif amount > 0.15 then tune.Speed * amount else Config.GlideSpeed
+		local glide = tune.GlideSpeed or Config.GlideSpeed
+		local target = if empty then Config.EmptySpeed elseif amount > 0.15 then tune.Speed * amount else glide
 		speed += math.clamp(target - speed, -Config.Accel * dt, Config.Accel * dt)
-		local rise = -Config.Sink
+		local rise = -(tune.Sink or Config.Sink)
 		if empty then
 			rise = -Config.EmptySink
 		elseif wantDown then
 			rise = -Config.Dive
-		elseif wantUp or launchLeft > 0 then
+		elseif climbing then
 			rise = tune.Climb
 		end
+		if draft and not wantDown then
+			rise += Config.Lift
+		end
+		if burstLeft > 0 then
+			rise = math.max(rise, burstRise)
+		end
+		FlightController.State.Updraft = draft ~= nil
 		velocity.VectorVelocity = heading * speed + Vector3.yAxis * rise
 		facing.CFrame = CFrame.lookAlong(Vector3.zero, heading)
 		local cam = Config.Camera
