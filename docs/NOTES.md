@@ -99,3 +99,22 @@
   counting down in the last `Late` seconds; cards ignore presses for `Evolve.Guard` s after opening (no picking
   with the bite that filled the bar); number keys 1-3 with a key chip on each button for keyboard players; a
   gamepad starts with the first card selected. Knobs: `InterfaceConfig.Evolve.Guard / Auto / Key`.
+
+## 2026-12-16: Forge's 14 scenery props in ServerStorage.Props
+- `tools/import_props.luau` (new; same method as `import_animals.luau`): one anchored, textured MeshPart per prop,
+  named as in Forge's `props_index.json`. Kind is in the `Kind` attribute and the mesh asset id in `MeshAssetId`.
+  The pivot is the base centre (`PivotOffset`), so `place_props` can `PivotTo(slot CFrame)`.
+- Axis map: (x, y, z) -> (x, z, -y). This is a plain rotation (the animal dumps mirror; these don't). UV = (u, 1 - v).
+  Winding still comes from the signed volume, and UVs follow their swapped corners.
+- Collision: Tree / Perch use Default (walk under canopies, land on the cross-branch); Rock / Log / Stump use Hull;
+  Bush / Flowers / Reeds are CanCollide off. Everything is CanTouch off.
+- Colour maps were uploaded with Studio's `upload_image`. The ids are in the import calls below (save in case of a
+  re-import):
+  Tree_Oak 140458531402847, Tree_Pine 125760638009451, Tree_Birch 129770832637605, Rock_A 104065233098989,
+  Rock_B 89595539615304, Rock_C 81536122167939, Log 74064178780448, Stump 104876666265109, Perch 138360641350955,
+  Bush_A 106159828937614, Bush_B 94666719130465, Bush_C 136237478614137, Flowers 95353253579131, Reeds 136944039719565.
+- Checked: every size matches Forge's dump bounds (asserted to 0.02 studs). All 14 are anchored and textured, with
+  the right collision. Saved as version 28 (not published).
+- NOT checked by eye: Studio's 3D viewport rendered nothing (edit and playtest, both MCP connectors), so the UV
+  orientation hasn't been seen in Roblox yet. First look: when Atlas's place_props screenshots come in.
+- Gotcha: a local file server for Studio must send PNGs as bytes (reading them as utf8 corrupts them).
