@@ -142,3 +142,25 @@
 - NOT checked by eye: Studio's 3D viewport rendered nothing (edit and playtest, both MCP connectors), so the UV
   orientation hasn't been seen in Roblox yet. First look: when Atlas's place_props screenshots come in.
 - Gotcha: a local file server for Studio must send PNGs as bytes (reading them as utf8 corrupts them).
+
+## 2026-12-16: animal animations (code-driven, every rig, every player)
+- `Shared/Config/AnimalMotionConfig` (every knob, one row per animal) + `Shared/Modules/AnimalPose` (OOP: one per
+  body, writes Motor6D.Transform only) + `Controllers/AnimalMotionController` (poses EVERY player's AnimalBody on
+  each client; Transform doesn't replicate).
+- What plays: idle (breath, slow look, tail wave, ear twitches), walk -> run (trot -> gallop for Mouse / Fox, a bound
+  for Rabbit), jump / fall (legs reach), eat (head reaches the ground and chews), hurt (flinch). Birds: folded wings
+  perched (Forge's fold), Sparrow hops / Crow struts, head snaps, tail flicks, take-off burst, flap, glide when
+  sinking, landing flare near the ground, legs tucked and banking in the air.
+- Signals any client can read: speed vs Humanoid.WalkSpeed (Run.From / To), FloorMaterial, EvoXp going up = a bite
+  (FoodEat is client -> server only), Health going down = hurt, bird air state from physics (the Flying attribute is
+  local to its owner).
+- Rig contract (keeps Forge's remodels working): Motor6Ds named after their part, unrotated joint frames, front -Z.
+  Missing joints are skipped; an animal with no row moves like AnimalMotionConfig.Default[kind].
+- GOTCHA (big): on a Humanoid character the Animator rewrites every Motor6D.Transform after RenderStepped, so a pose
+  written at Render never reaches the parts (it LOOKS right on loose review models, which have no Humanoid). Write
+  joints in PreSimulation: new Scheduler phase "Simulation", tier "Joints" (SchedulerConfig). Kit-worthy: harvest.
+- Gotcha: Motor6D poses don't show in edit mode at all; review in Play (Run mode can't be screen-captured).
+- Players always move at full WalkSpeed on a keyboard, so the keyboard look is the run; the walk shows on a
+  half-pushed thumbstick and while speeding up.
+- Proof: `docs/proof/anim-fox.mp4` (walk, gallop, two bites, hurt), `anim-crow.mp4` (perched fold, strut, take-off,
+  flap, glide), `anim-bird-poses.jpg`, `anim-phone-crow.jpg` (iPhone 13). Saved as version 33.
