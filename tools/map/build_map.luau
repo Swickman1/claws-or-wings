@@ -176,6 +176,16 @@ for _, f in FLATS do
 	zone.Parent = food
 	CollectionService:AddTag(zone, "FoodZone")
 end
+-- the pond: fish only (zone attribute Water; GrowService spawns Water kinds there and nowhere else)
+local pond = food:FindFirstChild("Pond") or Instance.new("Part")
+pond.Name = "Pond"
+pond.Anchored, pond.CanCollide, pond.CanQuery, pond.CanTouch = true, false, false, false
+pond.Transparency = 1
+pond.Size = Vector3.new(60, 1, 60)
+pond.CFrame = CFrame.new(POND.x, POND.water - 0.5, POND.z)
+pond:SetAttribute("Water", true)
+pond.Parent = food
+CollectionService:AddTag(pond, "FoodZone")
 
 -- 5. invisible walls at the edge of the sea
 local bounds = folder("Bounds")
@@ -260,6 +270,9 @@ local function ground(v)
 	return if hit then hit.Position.Y else v.Y
 end
 for _, zone in food:GetChildren() do
+	if zone:GetAttribute("Water") then
+		continue
+	end
 	local top = -math.huge
 	for _, o in { Vector3.zero, Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
 		top = math.max(top, ground(zone.Position + o * zone.Size / 2))

@@ -1,12 +1,16 @@
 --[[
-	FlightController - flying animals (FlightConfig): Space / Shift (buttons on touch) go up and down, movement steers,
-	stamina drains in the air and refills on the ground. Sets the local attribute Flying so nothing is eaten midair.
-	The client owns its character's physics; the server only checks that a flyer eating is on the ground.
+	FlightController - flying animals (FlightConfig): Space / Shift (the interface's Up / Down pad on touch) go up and
+	down, movement steers, stamina drains in the air and refills on the ground. Sets the local attribute Flying so
+	nothing is eaten midair. The client owns its character's physics; the server only checks that a flyer eating is on
+	the ground.
+	It draws nothing: the game's interface (InterfaceController) reads FlightController.State for the stamina pill and
+	hands its touch buttons to FlightController.Pad.
+	  FlightController.State   { Bird, Flying, Stamina } this frame (Stamina 0..FlightConfig.Max)
+	  FlightController.Pad(up, down)   binds two GuiButtons to the Up / Down actions
 ]]
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local AnimalConfig = require(ReplicatedStorage.Shared.Config.AnimalConfig)
 local Config = require(ReplicatedStorage.Shared.Config.FlightConfig)
@@ -20,12 +24,38 @@ local flying = false
 local launchLeft, contact, grounded = 0, 0, 0
 local upWas = false
 local velocity: LinearVelocity?, facing: AlignOrientation?, attachment: Attachment?
-local up: InputAction, down: InputAction
 local flightHumanoid: Humanoid? -- the humanoid flight took AutoRotate from
-local gui: ScreenGui, track: Frame, fill: Frame, label: TextLabel, buttons: Frame
 
-local jumpless: Humanoid? -- a bird's humanoid: Space is flight, never a jump
+local jumpless: Humanoid? -- a bird's humanoid: Space is flight, never a jump (this also hides the touch jump button)
 local camDist: number?, savedZoom: { number }? = nil, nil
+
+FlightController.State = { Bird = false, Flying = false, Stamina = Config.Max, Perched = false, Updraft = false }
+
+-- the Up / Down actions exist from the moment this module is required, so the interface can bind its pad in any order
+local context = Instance.new("InputContext")
+context.Name = Config.Input.Context
+context.Priority = Config.Input.Priority
+local function action(name: string, keys: { Enum.KeyCode }): InputAction
+	local made = Instance.new("InputAction")
+	made.Name = name
+	for _, key in keys do
+		local binding = Instance.new("InputBinding")
+		binding.KeyCode = key
+		binding.Parent = made
+	end
+	made.Parent = context
+	return made
+end
+local up = action("Up", Config.Input.Up)
+local down = action("Down", Config.Input.Down)
+
+function FlightController.Pad(upButton: GuiButton, downButton: GuiButton)
+	for made, button in { [up] = upButton, [down] = downButton } do
+		local touch = Instance.new("InputBinding")
+		touch.UIButton = button
+		touch.Parent = made
+	end
+end
 
 local function setJump(humanoid: Humanoid?)
 	if jumpless == humanoid then
@@ -75,8 +105,8 @@ local function bird()
 	return Config.Birds[animal.id] or Config.Birds[Config.Default]
 end
 
-local function onGround(_character: Model, root: BasePart, humanoid: Humanoid): boolean
-	return Ground.Under(root, humanoid, Config.FootGap) ~= nil
+local function onGround(_character: Model, root: BasePart, humanoid: Humanoid): RaycastResult?
+	return Ground.Under(root, humanoid, Config.FootGap)
 end
 
 local function stop()
@@ -124,6 +154,32 @@ local function turnToward(from: Vector3, to: Vector3, limit: number): Vector3
 end
 
 local heading, speed = Vector3.zAxis, 0
+local burstLeft, burstRise = 0, 0
+
+-- The Sparrow's Burst Climb (AbilityController): launches from the ground or kicks harder in the air for `seconds`,
+-- climbing at `rise` studs/s, and gives back `refund` stamina. Returns false when you are not a bird.
+function FlightController.Burst(rise: number, seconds: number, refund: number): boolean
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not (bird() and root and humanoid and humanoid.Health > 0) or player:GetAttribute("ReadyToEvolve") then
+		return false
+	end
+	stamina = math.min(Config.Max, stamina + refund)
+	burstLeft, burstRise = seconds, rise
+	if not flying then
+		local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+		heading = if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis
+		speed = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude
+		start(root, humanoid)
+	end
+	return true
+end
+
+local function publish(isBird: boolean)
+	local state = FlightController.State
+	state.Bird, state.Flying, state.Stamina = isBird, flying, stamina
+end
 
 local function step(dt: number)
 	local tune = bird()
@@ -134,14 +190,13 @@ local function step(dt: number)
 	if not tune or not alive then
 		stop()
 		upWas = up:GetState() == true -- a held Up does not launch the moment you become a bird
-		gui.Enabled = false
 		setJump(nil)
 		if not alive then
 			stamina = Config.Max
 		end
+		publish(false)
 		return
 	end
-	gui.Enabled = true
 	setJump(humanoid)
 
 	local wantUp, wantDown = up:GetState() == true, down:GetState() == true
@@ -154,10 +209,12 @@ local function step(dt: number)
 	if not flying then
 		grounded = if floor then grounded + dt else 0
 		if not floor then
-			stamina = math.max(0, stamina - tune.Drain * dt) -- off a ledge is airborne too
+			stamina = math.max(0, stamina - tune.Drain * Config.Glide * dt) -- off a ledge is airborne too (a glide)
 		elseif grounded >= Config.RefillDelay then
-			stamina = math.min(Config.Max, stamina + tune.Refill * dt)
+			local perch = if Ground.Perched(floor) then Config.Perch else 1
+			stamina = math.min(Config.Max, stamina + tune.Refill * perch * dt)
 		end
+		FlightController.State.Perched = floor ~= nil and Ground.Perched(floor)
 		if wantUp and not upWas and floor and not choosing and stamina >= Config.LaunchMin then
 			local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
 			heading = if look.Magnitude > 0.01 then look.Unit else Vector3.zAxis
@@ -167,23 +224,36 @@ local function step(dt: number)
 	else
 		grounded = 0
 		launchLeft -= dt
-		stamina = math.max(0, stamina - tune.Drain * dt)
-		local empty = stamina <= 0
+		burstLeft = math.max(0, burstLeft - dt)
+		local draft = Ground.Updraft(root.Position)
+		local climbing = (wantUp or launchLeft > 0) and not wantDown
+		-- an updraft carries you for free; climbing costs full stamina; drifting and diving only Glide of it
+		local drain = if draft or burstLeft > 0 then 0 elseif climbing then 1 else Config.Glide
+		stamina = math.max(0, stamina - tune.Drain * drain * dt)
+		local empty = stamina <= 0 and not draft
 		local wish = if choosing then Vector3.zero else humanoid.MoveDirection * Vector3.new(1, 0, 1)
 		local amount = math.min(wish.Magnitude, 1)
 		if amount > 0.15 then
 			heading = turnToward(heading, wish.Unit, math.rad(tune.Turn) * dt)
 		end
-		local target = if empty then Config.EmptySpeed elseif amount > 0.15 then tune.Speed * amount else Config.GlideSpeed
+		local glide = tune.GlideSpeed or Config.GlideSpeed
+		local target = if empty then Config.EmptySpeed elseif amount > 0.15 then tune.Speed * amount else glide
 		speed += math.clamp(target - speed, -Config.Accel * dt, Config.Accel * dt)
-		local rise = -Config.Sink
+		local rise = -(tune.Sink or Config.Sink)
 		if empty then
 			rise = -Config.EmptySink
 		elseif wantDown then
 			rise = -Config.Dive
-		elseif wantUp or launchLeft > 0 then
+		elseif climbing then
 			rise = tune.Climb
 		end
+		if draft and not wantDown then
+			rise += Config.Lift
+		end
+		if burstLeft > 0 then
+			rise = math.max(rise, burstRise)
+		end
+		FlightController.State.Updraft = draft ~= nil
 		velocity.VectorVelocity = heading * speed + Vector3.yAxis * rise
 		facing.CFrame = CFrame.lookAlong(Vector3.zero, heading)
 		local cam = Config.Camera
@@ -194,91 +264,11 @@ local function step(dt: number)
 		end
 	end
 	upWas = wantUp
-
-	fill.Size = UDim2.fromScale(stamina / Config.Max, 1)
-	fill.BackgroundColor3 = if stamina <= Config.Low then Color3.fromRGB(230, 160, 60) else Color3.fromRGB(235, 232, 220)
-	label.Text = (if stamina <= Config.Low then "▼ " else "") .. (if flying then "Land to eat  " else "") .. `{math.floor(stamina)}%`
-	buttons.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-end
-
-local function build()
-	gui = Instance.new("ScreenGui")
-	gui.Name = "Flight"
-	gui.ResetOnSpawn = false
-	gui.Enabled = false
-	track = Instance.new("Frame")
-	track.AnchorPoint = Vector2.new(0.5, 1)
-	track.Position = UDim2.new(0.5, 0, 1, -110)
-	track.Size = UDim2.fromOffset(160, 10)
-	track.BackgroundColor3 = Color3.fromRGB(40, 44, 36)
-	track.BackgroundTransparency = 0.35
-	track.BorderSizePixel = 0
-	track.Parent = gui
-	fill = Instance.new("Frame")
-	fill.BorderSizePixel = 0
-	fill.Parent = track
-	local mark = Instance.new("Frame")
-	mark.Name = "Relaunch" -- below this a landed bird cannot take off
-	mark.AnchorPoint = Vector2.new(0.5, 0.5)
-	mark.Position = UDim2.fromScale(Config.LaunchMin / Config.Max, 0.5)
-	mark.Size = UDim2.new(0, 2, 1, 6)
-	mark.BackgroundColor3 = Color3.new(1, 1, 1)
-	mark.BorderSizePixel = 0
-	mark.ZIndex = 2
-	mark.Parent = track
-	label = Instance.new("TextLabel")
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Position = UDim2.new(0.5, 0, 0, -2)
-	label.Size = UDim2.fromOffset(200, 18)
-	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamMedium
-	label.TextSize = 16
-	label.TextColor3 = Color3.new(1, 1, 1)
-	label.TextStrokeTransparency = 0.5
-	label.Parent = track
-	buttons = Instance.new("Frame")
-	buttons.BackgroundTransparency = 1
-	buttons.Size = UDim2.fromScale(1, 1)
-	buttons.Parent = gui
-
-	local context = Instance.new("InputContext")
-	context.Name = "Flight"
-	context.Priority = 2000
-	local function action(name: string, keys: { Enum.KeyCode }, height: number): InputAction
-		local made = Instance.new("InputAction")
-		made.Name = name
-		for _, key in keys do
-			local binding = Instance.new("InputBinding")
-			binding.KeyCode = key
-			binding.Parent = made
-		end
-		local button = Instance.new("TextButton")
-		button.Name = name
-		button.AnchorPoint = Vector2.new(0.5, 0.5)
-		button.Position = UDim2.new(1, -150, 1, -height)
-		button.Size = UDim2.fromOffset(60, 60)
-		button.BackgroundColor3 = Color3.fromRGB(40, 44, 36)
-		button.BackgroundTransparency = 0.35
-		button.Text = name
-		button.Font = Enum.Font.GothamMedium
-		button.TextSize = 16
-		button.TextColor3 = Color3.new(1, 1, 1)
-		Instance.new("UICorner", button).CornerRadius = UDim.new(1, 0)
-		button.Parent = buttons
-		local touch = Instance.new("InputBinding")
-		touch.UIButton = button
-		touch.Parent = made
-		made.Parent = context
-		return made
-	end
-	up = action("Up", { Enum.KeyCode.Space, Enum.KeyCode.ButtonA }, 148)
-	down = action("Down", { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonB }, 76)
-	context.Parent = player:WaitForChild("PlayerScripts")
-	gui.Parent = player:WaitForChild("PlayerGui")
+	publish(true)
 end
 
 function FlightController.Start()
-	build()
+	context.Parent = player:WaitForChild("PlayerScripts")
 	RunService.PreSimulation:Connect(step)
 end
 

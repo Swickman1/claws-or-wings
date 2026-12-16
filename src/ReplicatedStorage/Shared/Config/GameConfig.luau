@@ -3,7 +3,7 @@
 ]]
 return {
 	-- Shown in the "[Name] server ready" / "client ready" lines and HANGING warnings.
-	Name = "AnimalEvolve",
+	Name = "ClawsOrWings",
 	-- Bump on every publish you want to tell apart in logs.
 	Version = "0.1.0",
 	-- Seconds a Service.Start may run before the loader warns it is HANGING.

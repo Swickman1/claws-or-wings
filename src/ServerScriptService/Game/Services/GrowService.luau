@@ -18,31 +18,66 @@ local Ground = require(ReplicatedStorage.Shared.Modules.Ground)
 local Flight = require(ReplicatedStorage.Shared.Config.FlightConfig)
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
 local EvolveService = require(script.Parent.EvolveService)
+local DataService = require(script.Parent.DataService)
+local ShopService = require(script.Parent.ShopService)
 
 local GrowService = {}
 
 local F = Config.Food
 -- Spare = XP past a full bar, carried into the next animal; Path[tier] = the animal played at that tier.
-local states: { [Player]: { Xp: number, Spare: number, Scale: number, Path: { [number]: string } } } = {}
+-- Streak / LastBite = the bite streak (GrowConfig.Streak), mirrored to the Streak attribute.
+local states: { [Player]: { Xp: number, Spare: number, Scale: number, Path: { [number]: string }, Streak: number, LastBite: number } } = {}
 local food: { [number]: { Kind: number, Position: Vector3, Zone: BasePart } } = {}
 local nextId = 0
 local random = Random.new()
 
-local function rollKind(): number
-	local maxTier, total = AnimalConfig.MaxTier(), 0
-	for _, kind in F.Kinds do
-		total += if kind.Stage <= maxTier then kind.Weight else 0
+local function biomeOf(zone: BasePart)
+	return Config.Biomes[zone.Name]
+end
+
+-- The zone's biome list decides; a zone without one grows every land kind (Water kinds only in Water zones).
+local function fits(kind, zone: BasePart): boolean
+	if kind.Stage > AnimalConfig.MaxTier() then
+		return false
 	end
-	local roll = random:NextNumber(0, total)
+	local biome = biomeOf(zone)
+	if biome then
+		return biome.Foods[kind.Id] ~= nil
+	end
+	return (kind.Water == true) == (zone:GetAttribute("Water") == true)
+end
+
+local function weight(kind, zone: BasePart): number
+	local biome = biomeOf(zone)
+	return if biome then biome.Foods[kind.Id] else kind.Weight
+end
+
+-- A fixed quota per kind (by weight), largest remainders first, so a zone always holds the same mix.
+local function quota(zone: BasePart): { number }
+	local total, kinds = 0, {}
 	for index, kind in F.Kinds do
-		if kind.Stage <= maxTier then
-			roll -= kind.Weight
-			if roll <= 0 then
-				return index
-			end
+		if fits(kind, zone) then
+			total += weight(kind, zone)
+			table.insert(kinds, index)
 		end
 	end
-	return 1
+	local list, rest = {}, {}
+	for _, index in kinds do
+		local exact = F.PerZone * weight(F.Kinds[index], zone) / total
+		for _ = 1, math.floor(exact) do
+			table.insert(list, index)
+		end
+		table.insert(rest, { Index = index, Left = exact - math.floor(exact) })
+	end
+	table.sort(rest, function(a, b)
+		return a.Left > b.Left
+	end)
+	local i = 1
+	while #list < F.PerZone and #rest > 0 do
+		table.insert(list, rest[i].Index)
+		i = i % #rest + 1
+	end
+	return list
 end
 
 local function entry(id: number)
@@ -50,19 +85,19 @@ local function entry(id: number)
 	return { Id = id, Kind = item.Kind, Position = item.Position }
 end
 
-local function spawnFood(zone: BasePart): number
+local function spawnFood(zone: BasePart, kind: number): number
 	local half = zone.Size / 2
 	local position = zone.CFrame:PointToWorldSpace(Vector3.new(
 		random:NextNumber(-half.X, half.X), half.Y + F.Height, random:NextNumber(-half.Z, half.Z)))
 	nextId += 1
-	food[nextId] = { Kind = rollKind(), Position = position, Zone = zone }
+	food[nextId] = { Kind = kind, Position = position, Zone = zone }
 	return nextId
 end
 
 local function fillZone(zone: BasePart)
 	local spawned = {}
-	for _ = 1, F.PerZone do
-		table.insert(spawned, entry(spawnFood(zone)))
+	for _, kind in quota(zone) do
+		table.insert(spawned, entry(spawnFood(zone, kind)))
 	end
 	Net.Get("FoodSync"):Fire(Net.All(), { Spawn = spawned })
 end
@@ -100,6 +135,7 @@ function GrowService.Give(player: Player, xp: number)
 	if not state or player:GetAttribute("ReadyToEvolve") then
 		return
 	end
+	xp = math.floor(xp * ShopService.Multiplier(player, "XpBoost") + 0.5)
 	local goal, total = need(player), state.Xp + xp
 	local canEvolve = animalOf(player).tier < AnimalConfig.MaxTier()
 	state.Xp = math.min(total, goal)
@@ -131,6 +167,9 @@ local function onDeath(player: Player)
 	if tier == 1 then
 		return
 	end
+	if ShopService.UseCharm(player, "Survivor") then
+		return -- the charm keeps the animal and its XP
+	end
 	local previous = state.Path[tier - 1] or AnimalConfig.ByTier[tier - 1][1].id
 	state.Xp = math.floor(Config.Need[tier - 1] * Config.Death.Bar)
 	EvolveService.SetAnimal(player, previous)
@@ -154,20 +193,29 @@ local function onEat(player: Player, payload)
 	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	local tier = animalOf(player).tier
-	local reach = GrowMath.Reach(tier, state.Xp, need(player)) + Config.Slack
+	local animal = animalOf(player)
+	local reach = GrowMath.Reach(animal.tier, state.Xp, need(player)) * ShopService.Multiplier(player, "ReachBoost")
+		+ Config.Slack
 	if not (root and humanoid and humanoid.Health > 0 and not player:GetAttribute("ReadyToEvolve")
-		and GrowMath.CanEat(tier, item.Kind) and not airborne(player, root, humanoid)
+		and GrowMath.CanEat(animal, item.Kind) and not airborne(player, root, humanoid)
 		and (root.Position - item.Position).Magnitude <= reach) then
 		Net.Get("FoodSync"):Fire(player, { Spawn = { entry(id) } }) -- put the piece the client hid back
 		return
 	end
 	food[id] = nil
 	Net.Get("FoodSync"):Fire(Net.All(), { Remove = { id } })
-	GrowService.Give(player, F.Kinds[item.Kind].Xp)
+	-- a bite within Streak.Window of the last one keeps the streak going; from Streak.Count on it pays Bonus
+	local now, S = os.clock(), Config.Streak
+	state.Streak = if now - state.LastBite <= S.Window then state.Streak + 1 else 1
+	state.LastBite = now
+	player:SetAttribute("Streak", state.Streak)
+	local biome = biomeOf(item.Zone)
+	local xp = F.Kinds[item.Kind].Xp * (if biome then biome.Xp else 1) * (if state.Streak >= S.Count then S.Bonus else 1)
+	GrowService.Give(player, xp)
+	DataService.AddCash(player, F.Kinds[item.Kind].Coins or 0)
 	task.delay(F.Respawn, function()
 		if item.Zone:IsDescendantOf(workspace) then
-			Net.Get("FoodSync"):Fire(Net.All(), { Spawn = { entry(spawnFood(item.Zone)) } })
+			Net.Get("FoodSync"):Fire(Net.All(), { Spawn = { entry(spawnFood(item.Zone, item.Kind)) } })
 		end
 	end)
 end
@@ -184,7 +232,7 @@ local function onCharacter(player: Player, character: Model)
 end
 
 local function onPlayer(player: Player)
-	states[player] = { Xp = 0, Spare = 0, Scale = 0, Path = {} }
+	states[player] = { Xp = 0, Spare = 0, Scale = 0, Path = {}, Streak = 0, LastBite = 0 }
 	local function changed()
 		local animal = animalOf(player)
 		states[player].Path[animal.tier] = animal.id

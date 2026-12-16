@@ -1,7 +1,6 @@
 --[[
 	SoundController — plays named effects from SoundConfig, 2D (SoundService) or 3D at a part / attachment:
 	  SoundController.Play(name, at?, pitch?)
-	  SoundController.PlayUi(name, pitch?)   -- 2D, for UI views
 	and hooks every UiKit button click (Ui.OnClick) to the "Click" sound. Game-specific stings (pickups,
 	splashes, gains) are wired by the controllers that own those moments, calling Play.
 	The button audit (+1 Log Rolling): any GuiButton in PlayerGui that Ui.Feel never hooked (Studio-made, raw
@@ -37,11 +36,6 @@ function SoundController.Play(name: string, at: Instance?, pitch: number?)
 			sound:Destroy()
 		end
 	end)
-end
-
--- 2D with a pitch: the signature the UI views take as their Sound action (name, pitch?)
-function SoundController.PlayUi(name: string, pitch: number?)
-	SoundController.Play(name, nil, pitch)
 end
 
 local function skipped(button: GuiButton): boolean
