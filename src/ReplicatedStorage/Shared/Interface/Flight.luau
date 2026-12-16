@@ -101,15 +101,27 @@ function Flight:Stamina(bird: boolean, _flying: boolean, stamina: number)
 	end
 end
 
-function Flight:BuildPad(gui: ScreenGui): (ImageButton, ImageButton)
+-- Roblox's jump button rule: a screen whose short side is SmallAt or less gets the small button
+local function padLayout(up: GuiObject, down: GuiObject, gui: ScreenGui)
 	local short = math.min(gui.AbsoluteSize.X, gui.AbsoluteSize.Y)
 	local D = if short <= F.Pad.SmallAt then F.Pad.Small else F.Pad.Large
+	up.Size, down.Size = UDim2.fromOffset(D.Size, D.Size), UDim2.fromOffset(D.Size, D.Size)
+	up.Position = UDim2.new(1, -D.Right, 1, -(D.Bottom + D.Size + D.Gap))
+	down.Position = UDim2.new(1, -D.Right, 1, -D.Bottom)
+end
+
+function Flight:BuildPad(gui: ScreenGui): (ImageButton, ImageButton)
 	local frame = Instance.new("Frame")
 	frame.Name, frame.BackgroundTransparency, frame.Size, frame.Visible = "Pad", 1, UDim2.fromScale(1, 1), false
 	frame.Parent = gui
 	self.PadFrame = frame
-	return Styles.PadButton(frame, D.Size, UDim2.new(1, -D.Right, 1, -(D.Bottom + D.Size + D.Gap)), false, "Up"),
-		Styles.PadButton(frame, D.Size, UDim2.new(1, -D.Right, 1, -D.Bottom), true, "Down")
+	local up = Styles.PadButton(frame, false, "Up")
+	local down = Styles.PadButton(frame, true, "Down")
+	padLayout(up, down, gui)
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		padLayout(up, down, gui)
+	end)
+	return up, down
 end
 
 function Flight:ShowPad(bird: boolean)

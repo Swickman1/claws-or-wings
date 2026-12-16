@@ -9,7 +9,7 @@
 	  H.Button(kit, parent, w, h, at, word, size, z, key?)  the Sun block (key = its keyboard chip); returns lit(on)
 	  H.Bar(kit, parent, w, h, at, color, lit)         a progress bar; returns its fill (X scale = how full) and paint(c, lit)
 	  H.Falling(kit, parent, size, at, color, ...)     a down chevron bobbing downward (stamina running low)
-	  H.PadButton(parent, size, at, turned, name)      a touch action button in Roblox's jump button art
+	  H.PadButton(parent, turned, name)                a touch action button in Roblox's jump button art
 	  H.Clock(kit, parent, at)                         the moon clock; returns { Holder, Num, Set(share), Late() }
 	  H.Dim(kit, root)                                 a plain dim over the live game; returns { Flare, Leave }
 	  H.Title(kit, parent, s, size, w, h, at, drop, z) words on the open sky
@@ -194,13 +194,14 @@ function H.Falling(kit, parent: Instance, size: number, at: UDim2, color: Color3
 	return holder
 end
 
--- a touch action button: Roblox's own jump button art (Preston's taste), turned over for Down. Returns the button
-function H.PadButton(parent: Instance, size: number, at: UDim2, turned: boolean, name: string): ImageButton
+-- a touch action button: Roblox's own jump button art (Preston's taste), turned over for Down. The caller sizes and
+-- places it (real px). Returns the button
+function H.PadButton(parent: Instance, turned: boolean, name: string): ImageButton
 	local P = Config.Flight.Pad
 	local b = Instance.new("ImageButton")
 	b.Name, b.BackgroundTransparency, b.Image, b.AutoButtonColor = name, 1, P.Art, false
 	b.ImageRectOffset, b.ImageRectSize = P.Rest, P.Cell
-	b.Size, b.Position, b.AnchorPoint, b.Rotation = UDim2.fromOffset(size, size), at, MID, if turned then 180 else 0
+	b.AnchorPoint, b.Rotation = MID, if turned then 180 else 0
 	b:SetAttribute("Feel", true) -- SoundController's button audit leaves it alone: it is a control, not a menu button
 	local function held(on: boolean)
 		b.ImageRectOffset = if on then P.Held else P.Rest

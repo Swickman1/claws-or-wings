@@ -81,3 +81,28 @@
   counting down in the last `Late` seconds; cards ignore presses for `Evolve.Guard` s after opening (no picking
   with the bite that filled the bar); number keys 1-3 with a key chip on each button for keyboard players; a
   gamepad starts with the first card selected. Knobs: `InterfaceConfig.Evolve.Guard / Auto / Key`.
+
+## 2026-12-16: stamina pill + touch flight pad in the game's own interface (Codex flight test fail)
+- `FlightController` (Atlas's) draws nothing now. It publishes `FlightController.State` { Bird, Flying, Stamina } and
+  binds the interface's buttons with `FlightController.Pad(up, down)`. The InputActions are made at require time, so
+  load order does not matter. Keys moved to `FlightConfig.Input`.
+- `Interface/Flight.luau` (mixed into Look): the stamina pill sits centred over the XP strip in Dusk Camp: a feather,
+  a 160x12 Sky bar, a Paper relaunch tick at `LaunchMin` (30), and a 16 px number. At `Low` (25) or less it turns Ember
+  and the feather becomes a falling chevron; at 0 it turns Berry with one shake. It hides while you walk and stows
+  with the XP strip during the evolve screen. Knobs: `InterfaceConfig.Flight`.
+- The touch pad uses Roblox's real jump button art (taste: touch action buttons = the jump button with their own glyph),
+  in its own ScreenGui `FlightPad` (DeviceSafeInsets, real px). Down sits exactly on the jump button's spot (measured:
+  654,241 70x70 on iPhone 13), Up stacks above it. Disabling the Jumping state for birds hides Roblox's own jump
+  button, so nothing doubles up. It re-lays itself out when the screen size changes. Small/Large = Roblox's rule (short
+  side <= 500 -> 70 px).
+- Not Codex's 60 px circles at 52 px: Preston's taste rule (real jump button art and size) wins.
+- Proof: `docs/proof/stamina-desktop-{full,low,empty}.png`, `stamina-desktop-drain.jpg` (20 -> 12 -> 5 -> 0 %),
+  `stamina-phone-pad.png`, `stamina-phone-low.png` (iPhone 13 landscape).
+- Gotchas: in a playtest from MCP the Studio window renders no frames, so Scheduler "Gui" jobs never run and the HUD
+  looks frozen. Set the LocalPlayer attribute `PerfStats = "Drive"` first. A simulated key press flips
+  PreferredInput to keyboard, which hides the pad (correct behaviour).
+- `Ground.luau` and `PreyConfig.luau` are verbatim copies from Studio (Atlas pushes from Chandler's PC) so the disk
+  require check resolves. Studio stays their source until Atlas's branch lands.
+- Open: the touch press itself was checked by binding (Up/Down -> FlightPad buttons), not by a real finger.
+  "Land to eat" no longer shows on the HUD the whole flight; the spec wants it once per airborne eat attempt (eat
+  code, Atlas).
