@@ -41,9 +41,9 @@ N_BODY, N_HEAD, N_LEG, N_TAIL = 18, 18, 10, 8
 DOME = (0.45, 0.75, 0.92, 0.985)          # rule 2: dome ring positions (fraction of the dome depth)
 
 
-def dome(c, d, r, su, sv, depth, sign=1, rmin=0.0045):
+def dome(c, d, r, su, sv, depth, sign=1, rmin=0.0045, ts=DOME):
     """rings closing an end as a half-ellipsoid: from (c, r) out to c + sign*d*depth"""
-    return [(c + d * (sign * depth * t), d, max(r * math.sqrt(1 - t * t), rmin), su, sv) for t in DOME]
+    return [(c + d * (sign * depth * t), d, max(r * math.sqrt(1 - t * t), rmin), su, sv) for t in ts]
 
 
 def along_y(keys, steps=2):
@@ -58,16 +58,39 @@ def ellipsoid(K, p, centre, d, length, width, height, mat, n=8, fat=0.0):
     return lathe2(K, p, rings, n, mat)
 
 
-# ---- torso: one pear-shaped profile (round hips, slimmer chest); each half tapers only inside the other
+# ---- torso (waist fix, Rook's Mouse review): ONE master profile for both halves. Through the overlap round the waist
+#      pivot (y -0.04..0.04) Body1 follows it at full radius and Body2 at 99%, so they meet with the same radius and
+#      near-identical normals; each then tapers away only inside the other (Body1 backwards, Body2 forwards).
+MASTER = smooth_profile([(-0.62, 0.17, 0.42, 0.92, 1.00), (-0.52, 0.29, 0.43, 0.94, 1.00), (-0.36, 0.35, 0.44, 0.94, 0.99),
+                         (-0.16, 0.345, 0.44, 0.92, 0.98), (0.02, 0.33, 0.43, 0.90, 0.98), (0.22, 0.30, 0.42, 0.90, 0.97),
+                         (0.36, 0.265, 0.43, 0.90, 0.97), (0.48, 0.20, 0.45, 0.92, 0.97), (0.57, 0.10, 0.47, 0.95, 1.00)], 8)
+
+
+def master(y, scale=1.0):
+    """(centre, axis, r, su, sv) of the master torso profile at y (linear between dense Catmull-Rom samples)"""
+    for a, b in zip(MASTER, MASTER[1:]):
+        if a[0] <= y <= b[0]:
+            t = (y - a[0]) / (b[0] - a[0])
+            v = [p + (q - p) * t for p, q in zip(a, b)]
+            return (Vector((0, y, v[2])), Y, v[1] * scale, v[3], v[4])
+    raise ValueError(y)
+
+
+def taper(y, f, scale=1.0):
+    c, d, r, su, sv = master(y, scale)
+    return (c, d, r * f, su, sv)
+
+
 p = K.part("Body1", (0, 0.25, 0.42), None)
-lathe2(K, p, along_y([(-0.14, 0.27, 0.43, 0.90, 1.00), (-0.06, 0.325, 0.43, 0.90, 1.00), (0.06, 0.32, 0.425, 0.90, 0.98),
-                      (0.22, 0.30, 0.42, 0.90, 0.97), (0.36, 0.265, 0.43, 0.90, 0.97), (0.48, 0.20, 0.45, 0.92, 0.97),
-                      (0.57, 0.10, 0.47, 0.95, 1.00)]), N_BODY, "Fur")
+# Body1's back taper is very gentle where Body2 (99%) crosses it (~y -0.09: slope ~7 degrees), so the hand-over line
+# has matching radius AND near-matching normals; the steep part of the taper is hidden inside Body2.
+lathe2(K, p, [taper(-0.235, 0.55), taper(-0.20, 0.80), taper(-0.16, 0.94), taper(-0.12, 0.98), taper(-0.08, 0.995)]
+       + [master(y) for y in (-0.04, 0.04, 0.14, 0.24, 0.34, 0.42, 0.49, 0.54, 0.57)], N_BODY, "Fur")
 p = K.part("Body2", (0, -0.05, 0.42), "Body1")
-prof = along_y([(-0.62, 0.17, 0.42, 0.92, 1.00), (-0.52, 0.29, 0.43, 0.94, 1.00), (-0.36, 0.35, 0.44, 0.94, 0.99),
-                (-0.16, 0.35, 0.44, 0.92, 0.98), (0.02, 0.33, 0.43, 0.90, 0.98), (0.10, 0.25, 0.43, 0.90, 1.00)])
-c0, d0, r0, su0, sv0 = prof[0]
-rs = lathe2(K, p, list(reversed(dome(c0, d0, r0, su0, sv0, 0.075, sign=-1))) + prof, N_BODY, "Fur")   # round rump
+c0, d0, r0, su0, sv0 = master(-0.62, 0.99)
+rs = lathe2(K, p, list(reversed(dome(c0, d0, r0, su0, sv0, 0.075, sign=-1)))                  # round rump
+            + [master(y, 0.99) for y in (-0.62, -0.56, -0.48, -0.38, -0.26, -0.14, -0.04, 0.04)]
+            + [taper(0.09, 0.97, 0.99), taper(0.14, 0.90, 0.99), taper(0.19, 0.72, 0.99), taper(0.23, 0.45, 0.99)], N_BODY, "Fur")
 p.sink = rs[-1]
 
 # ---- head: tear-drop, round cranium, pointed muzzle, pink nose, big eyes, round cupped ears, whiskers
@@ -138,7 +161,7 @@ for k in range(4):
         rings.append((a + (b - a) * f, d, r0 + (r1 - r0) * f, 1, 1))
     rings.append((b, d, r1, 1, 1))
     if k < 3:    # end half-ball centred on the next pivot (hidden in the child's tube at rest, rounds the bend when posed)
-        rings += dome(b, d, r1, 1, 1, r1)
+        rings += dome(b, d, r1, 1, 1, r1, ts=(0.55, 0.85, 0.98))   # hidden in the child at rest
     else:        # curl: the tip bends up 80 degrees over 0.26 studs, then a domed tip
         phi0 = math.atan2(d.z, -d.y)
         pos, steps = b.copy(), 4

@@ -12,7 +12,18 @@ from creaturekit import Creature, Y, X, DOWN
 from remodelkit import lathe2, smooth_profile, paw
 from mathutils import Vector
 
-K = Creature("Fox", HERE, tri_budget=4600, colours={
+class SmoothCreature(Creature):
+    """creaturekit marks every edge > 30 deg sharp, which flat-shades leg tops and tail joints (Rook review 3);
+    a fox has no hard creases, so every edge is shaded smooth."""
+    def _build_scene(self, order):
+        super()._build_scene(order)
+        for ob in self.obj.values():
+            a = ob.data.attributes.get("sharp_edge")
+            if a: ob.data.attributes.remove(a)
+            for pl in ob.data.polygons: pl.use_smooth = True
+
+
+K = SmoothCreature("Fox", HERE, tri_budget=4600, colours={
     "Fur": (0.85, 0.42, 0.15, 1), "Pale": (0.93, 0.89, 0.83, 1), "Dark": (0.14, 0.10, 0.08, 1),
     "Eye": (0.03, 0.03, 0.04, 1)})
 N_BODY, N_HEAD, N_LEG, N_TAIL = 20, 20, 10, 14
@@ -64,7 +75,7 @@ K.mirror("EarL", "EarR", parent="Head")
 p = K.part("LegFL", (0.17, 0.50, 0.80), "Body1")
 x, y = 0.17, 0.50
 rs = lathe2(K, p, [(Vector((x, y, z)), DOWN, r, su, sv) for z, r, su, sv in
-                   [(0.95, 0.045, 1.0, 1.0), (0.89, 0.07, 0.95, 1.05), (0.82, 0.095, 0.9, 1.12), (0.72, 0.11, 0.9, 1.12), (0.58, 0.085, 0.9, 1.0), (0.44, 0.066, 1.0, 1.0),
+                   [(0.95, 0.045, 1.0, 1.0), (0.89, 0.07, 0.95, 1.05), (0.82, 0.095, 0.9, 1.12), (0.775, 0.104, 0.9, 1.12), (0.72, 0.11, 0.9, 1.12), (0.58, 0.085, 0.9, 1.0), (0.44, 0.066, 1.0, 1.0),
                     (0.30, 0.058, 1.0, 1.0), (0.16, 0.052, 1.0, 1.0), (0.08, 0.055, 1.0, 1.0), (0.055, 0.05, 1.0, 1.0)]], N_LEG, "Fur")
 paw(K, p, Vector((x, y + 0.05, 0.045)), 0.21, 0.12, 0.085, "Dark")
 p.sink = rs[0]
@@ -73,7 +84,7 @@ K.mirror("LegFL", "LegFR", parent="Body1")
 # ---- hind legs: full thigh past the hips, hock angled back, rounded paw
 p = K.part("LegBL", (0.18, -0.60, 0.84), "Body2")
 d1, d2, d3 = Vector((0.15, 0.2, -1)).normalized(), Vector((0, -0.1, -1)).normalized(), Vector((0, -0.3, -1)).normalized()
-rs = lathe2(K, p, [(Vector((0.15, -0.62, 1.00)), d1, 0.06, 1.0, 1.0), (Vector((0.165, -0.615, 0.92)), d1, 0.10, 0.9, 1.05),
+rs = lathe2(K, p, [(Vector((0.15, -0.62, 1.00)), d1, 0.06, 1.0, 1.0), (Vector((0.165, -0.615, 0.92)), d1, 0.10, 0.9, 1.05), (Vector((0.172, -0.61, 0.87)), d1, 0.112, 0.89, 1.07),
                    (Vector((0.18, -0.605, 0.82)), d1, 0.12, 0.88, 1.08), (Vector((0.195, -0.59, 0.71)), d1, 0.13, 0.86, 1.08),
                    (Vector((0.21, -0.56, 0.61)), d1, 0.12, 0.88, 1.05), (Vector((0.23, -0.53, 0.50)), d2, 0.10, 0.9, 1.0),
                    (Vector((0.22, -0.58, 0.36)), d3, 0.07, 1.0, 1.0), (Vector((0.22, -0.63, 0.22)), d3, 0.058, 1.0, 1.0),
@@ -103,15 +114,14 @@ for i, (name, parent, s0, s1) in enumerate(SEG):
     # so whatever way the child turns about that pivot, the dome fills the joint; the child starts at full radius
     # right at the pivot and its front shrinks away inside the dome. Round section (sv 1) so the dome stays round.
     if i == 0:
-        ss = [(0.0, 0.08), (0.10, 0.15), (0.20, 0.21), (0.30, 0.25)]
+        ss = [(0.0, 0.08), (0.15, 0.18), (0.30, 0.25)]
     else:
-        ss = [(s0 - 0.10, 0.45 * rad(s0)), (s0 - 0.05, 0.80 * rad(s0)), (s0, 0.95 * rad(s0)), (s0 + 0.12, rad(s0 + 0.12))]
+        ss = [(s0 - 0.10, 0.45 * rad(s0)), (s0 - 0.05, 0.80 * rad(s0)), (s0, rad(s0)), (s0 + 0.12, rad(s0 + 0.12))]
     if s1 >= TAIL_END:
         # tip: rounded off over several rings into a point-sized cap (no visible end ring)
-        ss += [(1.04, rad(1.04)), (1.10, 0.095), (1.15, 0.06), (1.18, 0.03), (1.195, 0.01)]
+        ss += [(1.04, rad(1.04)), (1.10, 0.095), (1.15, 0.06), (1.19, 0.018)]
     else:
-        if i == 1: ss += [(s0 + 0.24, rad(s0 + 0.24))]
-        r0 = 0.85 * rad(s1)  # a little smaller than the child's opening so the fur flows over the joint
+        r0 = 0.99 * rad(s1)  # dome = the child's opening (Rook review 3), smooth-shaded so the joint reads as one curve
         ss += [(s1 + r0 * math.sin(math.radians(a)), r0 * math.cos(math.radians(a))) for a in (0, 45, 80)]
     rs = lathe2(K, p, [(P0 + D * s, D, r, 1.0, 1.0) for s, r in ss], N_TAIL, "Fur")
     p.sink = rs[0]

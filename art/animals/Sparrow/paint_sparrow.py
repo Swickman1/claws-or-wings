@@ -42,7 +42,7 @@ def marks(x):
     # back: dark streaks
     body = x["part"]("Body1") & brn
     streak = L.smooth(0.3, 0.7, nz) * L.smooth(0.25, 0.75, np.sin(P[:, 0] * 75 + np.sin(P[:, 1] * 11) * 2.5) * 0.5 + 0.5)
-    col = np.where(body[:, None], col + (STREAK - col) * (0.5 * streak)[:, None], col)
+    col = np.where(body[:, None], col + (STREAK - col) * (0.25 * streak)[:, None], col)
     # head: grey crown, rusty eye stripe, buff cheek, black bib
     head = x["part"]("Head") & brn
     crown = L.smooth(0.45, 0.75, nz) * L.smooth(0.30, 0.38, P[:, 1])
@@ -54,7 +54,7 @@ def marks(x):
     h = h + (BUFF * amp - h) * cheek[:, None]
     h = h + (BLACK - h) * bib[:, None]
     col = np.where(head[:, None], h, col)
-    # inner wing: trailing half darker, feather bands across the span with pale edges, one pale wing bar
+    # inner wing: trailing half darker, feather bands across the span with pale edges, one pale wing bar running along the span
     wing = np.zeros(len(P), bool)
     for n in ("WingL1", "WingL2", "WingR1", "WingR2"): wing |= x["part"](n)
     wing &= brn
@@ -63,10 +63,10 @@ def marks(x):
     ph = (ax * 12.5 + 0.35 * np.sin(rel * 9)) % 1.0           # one band per ~0.08 studs of span
     shaft = L.smooth(0.30, 0.42, ph) * L.smooth(0.70, 0.58, ph)
     edge = L.smooth(0.84, 0.96, ph)
-    bar = L.smooth(0.035, 0.0, np.abs(ax - 0.44)) * L.smooth(-0.1, 0.3, nz)
+    bar = L.smooth(0.03, 0.008, np.abs(rel - 0.03)) * L.smooth(0.18, 0.30, ax) * L.smooth(0.80, 0.70, ax) * L.smooth(-0.1, 0.3, nz)  # spanwise, crosses no join
     w = col + (STREAK - col) * (0.35 * trail + 0.45 * trail * shaft)[:, None]
     w = w + (BUFF * amp - w) * (0.45 * trail * edge)[:, None]
-    w = w + (BUFF - w) * bar[:, None]
+    w = w + (BUFF * amp - w) * (0.85 * bar)[:, None]
     col = np.where(wing[:, None], w, col)
     # primaries and tail feathers (DRK): pale rims on the outer edge of each feather, darker shaft line
     tipw = (x["part"]("WingL3") | x["part"]("WingR3")) & drk

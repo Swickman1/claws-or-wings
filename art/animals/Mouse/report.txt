@@ -1,15 +1,15 @@
-Body1   quads  232  tris 0  ngons 0  boundary 0  non-manifold 0  OK
-Body2   quads  268  tris 0  ngons 0  boundary 0  non-manifold 0  OK
+Body1   quads  250  tris 0  ngons 0  boundary 0  non-manifold 0  OK
+Body2   quads  286  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 Head    quads  926  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 LegFL   quads  110  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 LegFR   quads  110  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 LegBL   quads  130  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 LegBR   quads  130  tris 0  ngons 0  boundary 0  non-manifold 0  OK
-Tail1   quads   86  tris 0  ngons 0  boundary 0  non-manifold 0  OK
-Tail2   quads   86  tris 0  ngons 0  boundary 0  non-manifold 0  OK
-Tail3   quads   86  tris 0  ngons 0  boundary 0  non-manifold 0  OK
+Tail1   quads   78  tris 0  ngons 0  boundary 0  non-manifold 0  OK
+Tail2   quads   78  tris 0  ngons 0  boundary 0  non-manifold 0  OK
+Tail3   quads   78  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 Tail4   quads  118  tris 0  ngons 0  boundary 0  non-manifold 0  OK
-TOTAL quads 2282 = 4564 tris (budget 4600) OK
+TOTAL quads 2294 = 4588 tris (budget 4600) OK
 mirror LegFL/LegFR: max vertex error 0.0e+00, pivot error 0.0e+00 OK
 mirror LegBL/LegBR: max vertex error 0.0e+00, pivot error 0.0e+00 OK
 pose rest   joints sealed: OK, every child root ring inside its parent
