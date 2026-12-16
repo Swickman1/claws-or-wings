@@ -3,7 +3,7 @@
 	(GrowService) owns XP and tells this service the bar is full by setting the player attribute ReadyToEvolve.
 
 	  ReadyToEvolve = true (set by GrowService)   -> the choice is offered (bridge EvolveOffer), the player is shielded
-	  the pick, or the timer running out          -> Animal = the new id, ReadyToEvolve = false, then
+	  the pick ({ OfferId, Animal } - a stale OfferId is dropped), or the timer running out -> Animal = the new id, ReadyToEvolve = false, then
 	  EvolveService.Evolved:Fire(player, fromId, toId)   (the same BindableEvent is ServerScriptService.EvolveEvents.Evolved)
 	  death while choosing                        -> that offer is void (bridge EvolveCancel closes the cards);
 	                                                 ReadyToEvolve stays true, so the next body gets a fresh offer
@@ -31,8 +31,11 @@ EvolveService.Evolved.Name = "Evolved"
 EvolveService.Evolved.Parent = events
 events.Parent = ServerScriptService
 
-type Offer = { Options: { string }, Deadline: number }
+-- every offer gets a new Id; the client sends it back with the pick, so a pick for a voided offer
+-- (sent before death, arriving after respawn) never matches the fresh offer, even with the same animals
+type Offer = { Id: number, Options: { string }, Deadline: number }
 local pending: { [Player]: Offer } = {}
+local lastOfferId = 0
 local shieldToken: { [Player]: number } = {}
 
 local function setShield(player: Player, on: boolean)
@@ -88,7 +91,8 @@ local function open(player: Player)
 		player:SetAttribute("ReadyToEvolve", false)
 		return
 	end
-	local offer: Offer = { Options = options, Deadline = Workspace:GetServerTimeNow() + Config.ChoiceSeconds }
+	lastOfferId += 1
+	local offer: Offer = { Id = lastOfferId, Options = options, Deadline = Workspace:GetServerTimeNow() + Config.ChoiceSeconds }
 	pending[player] = offer
 	setShield(player, true)
 	Net.Get("EvolveOffer"):Fire(player, offer)
@@ -113,8 +117,13 @@ function EvolveService.Start()
 
 	Net.Get("EvolveChoose"):Connect(function(player: Player, payload)
 		local offer = pending[player]
-		if offer and typeof(payload) == "table" and table.find(offer.Options, payload.Id) then
-			finish(player, payload.Id)
+		if
+			offer
+			and typeof(payload) == "table"
+			and payload.OfferId == offer.Id
+			and table.find(offer.Options, payload.Animal)
+		then
+			finish(player, payload.Animal)
 		end
 	end)
 	Net.Get("EvolveReady"):Connect(function(player: Player)

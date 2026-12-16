@@ -23,7 +23,7 @@ local EvolveController = {}
 local player = Players.LocalPlayer
 local view
 local timer -- Scheduler job while an offer is open
-local offer: { Options: { string }, Deadline: number }? = nil
+local offer: { Id: number, Options: { string }, Deadline: number }? = nil -- Id goes back with the pick
 
 local function closed()
 	offer = nil
@@ -39,7 +39,7 @@ local function pick(id: string)
 	if not offer then
 		return
 	end
-	Net.Get("EvolveChoose"):Fire({ Id = id })
+	Net.Get("EvolveChoose"):Fire({ OfferId = offer.Id, Animal = id })
 	view:Pick(id)
 	closed()
 end
