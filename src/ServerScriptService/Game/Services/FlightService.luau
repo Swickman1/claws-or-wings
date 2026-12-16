@@ -41,15 +41,21 @@ local function check(player: Player, state: State, dt: number)
 		state.OnGround, state.Empty, state.Cap = 0, 0, nil
 		return
 	end
-	if Ground.Under(root, humanoid, Config.FootGap + Config.ServerGap) then
+	local floor = Ground.Under(root, humanoid, Config.FootGap + Config.ServerGap)
+	if floor then
 		state.OnGround += dt
 		state.Empty, state.Cap = 0, nil
 		if state.OnGround >= Config.RefillDelay then
-			state.Stamina = math.min(Config.Max, state.Stamina + tune.Refill * dt)
+			local perch = if Ground.Perched(floor) then Config.Perch else 1
+			state.Stamina = math.min(Config.Max, state.Stamina + tune.Refill * perch * dt)
 		end
+	elseif Ground.Updraft(root.Position) then
+		state.OnGround, state.Empty, state.Cap = 0, 0, nil -- an updraft carries a bird for free
 	else
 		state.OnGround = 0
-		state.Stamina = math.max(0, state.Stamina - tune.Drain * dt)
+		-- full drain only while it actually rises; drifting or diving costs Glide of it (the client never spends less)
+		local rising = root.AssemblyLinearVelocity.Y > 1
+		state.Stamina = math.max(0, state.Stamina - tune.Drain * (if rising then 1 else Config.Glide) * dt)
 		state.Empty = if state.Stamina <= 0 then state.Empty + dt else 0
 		if state.Empty >= Config.ServerGrace then
 			local y = root.Position.Y
@@ -61,6 +67,15 @@ local function check(player: Player, state: State, dt: number)
 		end
 	end
 	player:SetAttribute("FlightStamina", math.floor(state.Stamina))
+end
+
+-- The Sparrow's Burst Climb gives stamina back on the server too (AbilityService), so its climb is never capped.
+function FlightService.Refund(player: Player, amount: number)
+	local state = states[player]
+	if state then
+		state.Stamina = math.min(Config.Max, state.Stamina + amount)
+		state.Empty, state.Cap = 0, nil
+	end
 end
 
 function FlightService.Start()

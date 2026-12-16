@@ -54,7 +54,7 @@ local list: { Animal } = {
 		ability = "Short flight", eats = "Bugs, tree seeds", color = rgb(160, 110, 70), art = ART .. "76471033450619" },
 
 	{ id = "Fox", name = "Fox", tier = 3, kind = "Land", role = "Land", health = 8, bite = 7, speed = 6,
-		ability = "Pounce on flyers", eats = "Mice, eggs", color = rgb(220, 120, 50), art = ART .. "118528422007899" },
+		ability = "Pounce on flyers", eats = "Mice, eggs, fish", color = rgb(220, 120, 50), art = ART .. "118528422007899" },
 	{ id = "Crow", name = "Crow", tier = 3, kind = "Flying", role = "Flying", health = 5, bite = 4, speed = 8, flightTime = 7,
 		ability = "Steals dropped food", eats = "Nest eggs, scraps", color = rgb(50, 50, 60), art = ART .. "133545925642983" },
 
@@ -85,7 +85,7 @@ local DIET: { [string]: { string } } = {
 	Mouse = { "Plant", "Bug" },
 	Rabbit = { "Plant" },
 	Sparrow = { "Bug", "Plant" },
-	Fox = { "Meat", "Egg", "Bug" },
+	Fox = { "Meat", "Egg", "Bug", "Fish" }, -- fish: the pond (2x XP) needs a tier-3 eater (Codex review)
 	Crow = { "Egg", "Bug", "Meat", "Plant" },
 	Wolf = { "Meat", "Egg" },
 	Owl = { "Meat", "Bug" },

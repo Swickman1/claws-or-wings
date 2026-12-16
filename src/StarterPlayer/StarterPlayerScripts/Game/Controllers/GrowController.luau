@@ -67,6 +67,28 @@ local function model(K): Instance?
 	return made
 end
 
+-- Forge's food sits ON the ground (pivot = base centre): drop the piece's point onto terrain / the map below it.
+-- The server keeps the floating point for reach, which is only Height above the zone.
+local function ground(at: Vector3): Vector3
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local skip: { Instance } = { folder }
+	local map = workspace:FindFirstChild("Map")
+	local props = map and map:FindFirstChild("Props") -- canopies and bushes are not the ground
+	if props then
+		table.insert(skip, props)
+	end
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(skip, other.Character)
+		end
+	end
+	params.FilterDescendantsInstances = skip
+	params.IgnoreWater = false -- fish float on the pond
+	local hit = workspace:Raycast(at + Vector3.new(0, 6, 0), Vector3.new(0, -20, 0), params)
+	return if hit then hit.Position else at - Vector3.new(0, F.Height, 0)
+end
+
 local function add(item)
 	if pieces[item.Id] then
 		return
@@ -77,7 +99,7 @@ local function add(item)
 	end
 	local made = model(K)
 	if made then
-		made:PivotTo(CFrame.new(item.Position) * CFrame.Angles(0, (item.Id * 2.39996) % (2 * math.pi), 0))
+		made:PivotTo(CFrame.new(ground(item.Position)) * CFrame.Angles(0, (item.Id * 2.39996) % (2 * math.pi), 0))
 		local piece = { Kind = item.Kind, Position = item.Position, Part = made }
 		pieces[item.Id] = piece
 		look(piece)
@@ -140,6 +162,53 @@ local function eat()
 			Net.Get("FoodEat"):Fire({ Id = id })
 		end
 	end
+end
+
+-- The Crow's Food Call (AbilityController): the `count` nearest pieces you can eat within `radius` studs get a gold
+-- marker for `seconds` (it goes with the piece when someone eats it). Returns how many were marked.
+function GrowController.Reveal(radius: number, count: number, seconds: number): number
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return 0
+	end
+	local now, found = animal(), {}
+	for _, piece in pieces do
+		local gap = (piece.Position - root.Position).Magnitude
+		if gap <= radius and GrowMath.CanEat(now, piece.Kind) then
+			table.insert(found, { Piece = piece, Gap = gap })
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.Gap < b.Gap
+	end)
+	for i = 1, math.min(count, #found) do
+		local holder = found[i].Piece.Part
+		local adornee = if holder:IsA("BasePart") then holder else holder:FindFirstChildWhichIsA("BasePart", true)
+		local gui = Instance.new("BillboardGui")
+		gui.Name = "FoodCall"
+		gui.Size = UDim2.fromOffset(40, 40)
+		gui.StudsOffsetWorldSpace = Vector3.new(0, 2.2, 0)
+		gui.AlwaysOnTop = true
+		gui.LightInfluence = 0
+		gui.Adornee = adornee
+		local mark = Instance.new("TextLabel")
+		mark.BackgroundTransparency = 1
+		mark.Size = UDim2.fromScale(1, 1)
+		mark.Text = "✦"
+		mark.TextScaled = true
+		mark.TextColor3 = Color3.fromRGB(255, 220, 110)
+		local stroke = Instance.new("UIStroke")
+		stroke.Thickness = 2
+		stroke.Color = Color3.fromRGB(60, 40, 20)
+		stroke.Parent = mark
+		mark.Parent = gui
+		gui.Parent = holder
+		task.delay(seconds, function()
+			gui:Destroy()
+		end)
+	end
+	return math.min(count, #found)
 end
 
 function GrowController.Start()

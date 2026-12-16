@@ -143,6 +143,28 @@
   orientation hasn't been seen in Roblox yet. First look: when Atlas's place_props screenshots come in.
 - Gotcha: a local file server for Studio must send PNGs as bytes (reading them as utf8 corrupts them).
 
+## 2026-12-16: animal animations (code-driven, every rig, every player)
+- `Shared/Config/AnimalMotionConfig` (every knob, one row per animal) + `Shared/Modules/AnimalPose` (OOP: one per
+  body, writes Motor6D.Transform only) + `Controllers/AnimalMotionController` (poses EVERY player's AnimalBody on
+  each client; Transform doesn't replicate).
+- What plays: idle (breath, slow look, tail wave, ear twitches), walk -> run (trot -> gallop for Mouse / Fox, a bound
+  for Rabbit), jump / fall (legs reach), eat (head reaches the ground and chews), hurt (flinch). Birds: folded wings
+  perched (Forge's fold), Sparrow hops / Crow struts, head snaps, tail flicks, take-off burst, flap, glide when
+  sinking, landing flare near the ground, legs tucked and banking in the air.
+- Signals any client can read: speed vs Humanoid.WalkSpeed (Run.From / To), FloorMaterial, EvoXp going up = a bite
+  (FoodEat is client -> server only), Health going down = hurt, bird air state from physics (the Flying attribute is
+  local to its owner).
+- Rig contract (keeps Forge's remodels working): Motor6Ds named after their part, unrotated joint frames, front -Z.
+  Missing joints are skipped; an animal with no row moves like AnimalMotionConfig.Default[kind].
+- GOTCHA (big): on a Humanoid character the Animator rewrites every Motor6D.Transform after RenderStepped, so a pose
+  written at Render never reaches the parts (it LOOKS right on loose review models, which have no Humanoid). Write
+  joints in PreSimulation: new Scheduler phase "Simulation", tier "Joints" (SchedulerConfig). Kit-worthy: harvest.
+- Gotcha: Motor6D poses don't show in edit mode at all; review in Play (Run mode can't be screen-captured).
+- Players always move at full WalkSpeed on a keyboard, so the keyboard look is the run; the walk shows on a
+  half-pushed thumbstick and while speeding up.
+- Proof: `docs/proof/anim-fox.mp4` (walk, gallop, two bites, hurt), `anim-crow.mp4` (perched fold, strut, take-off,
+  flap, glide), `anim-bird-poses.jpg`, `anim-phone-crow.jpg` (iPhone 13). Saved as version 33.
+
 
 # Atlas notes (flight, grow, prey, map; merged from AI_PC main 24dc554)
 
@@ -219,3 +241,41 @@
 - ShopConfig / ShopService: Double XP (150, 5 min), Long Snout reach x1.4 (100, 5 min), Survivor Charm (400, keep your animal on the next death, max 3, saved in data.Charms). Bridges ShopBuy { Id } -> ShopResult { Id, Ok, Reason }. Rook builds the screen + coin counter.
 - Playtested (solo): Mouse skipped meat, ate seeds (+4 XP, +1 coin); fish 80/80 at the pond; buying XpBoost + Survivor worked (prices set to 1 for the test, restored); Rabbit died with a charm and stayed a Rabbit, charm used.
 - Gotcha: execute_luau requires get their own module copies (DataService there has no profiles), so test purchases through the real bridges, not by calling services from the command bar.
+
+## 2026-12-16: the camp shop in the game's own interface (on Atlas's ShopService, relay/633)
+- `Interface/Shop.luau` (mixed into Look), knobs in `InterfaceConfig.Shop`, look pieces in HudStyles (`Coin`,
+  `PriceButton`, `CloseButton`, `Meter`), host in `InterfaceController` (the only part that reads attributes / fires).
+- HUD: a coin purse top left (player attribute `Cash` = DataConfig.Currency) with a Sun "Shop" button; B opens and
+  closes it, Esc / the cross / gamepad B close it. An evolve offer closes the shop and takes the screen.
+- Screen: plain dim over the live game (Preston's rule), "Camp Shop" + wallet, one camp card per ShopConfig item:
+  picture in a dusk window, kind chip (5 MIN BOOST / CHARM), name, blurb, status (boost: "4:48 left" and a meter of
+  the stack; charm: "You have n / Max" and pips) and the Sun price block. It goes slate when you can't afford it or
+  are full; a press then shakes the card and says "Need N more" / "Full" without asking the server.
+- `ShopBuy { Id }` -> `ShopResult { Id, Ok, Reason }`: Ok pops the picture, throws fireflies and plays Purchase;
+  a server refusal shows its reason the same way.
+- Gotcha: ClipsDescendants does nothing inside a rotated frame, so HudStyles.Bar (a clipped window) draws full in a
+  tilted card. Use `HudStyles.Meter` (sizes the fill) there.
+- Gotcha: a 30 Hz refresh repaints the price block, so the refusal word needs a hold (`Shop.Shake.Hold`).
+- Proof: `docs/proof/shop-desktop.mp4` (open by the HUD button, two buys 320 -> 170 -> 70, a refused charm, close),
+  `shop-desktop-bought.png`, `shop-phone-refused.png`, `shop-phone-bought.png` (iPhone 13). Saved as version 35.
+- Open: Forge's roughness maps (the matte re-import) have not arrived; `import_props` / `import_animals` still make
+  SmoothPlastic + colour map only.
+
+## Gameplay passes 1 and 2 (Atlas, 2026-12-16, place v37 / v39)
+
+Full notes and playtest results are in `docs/GAMEPLAY.md`.
+- **Pass 1:**
+  - Forge's real food meshes.
+  - Biome food, with dangerous areas paying more XP.
+  - Bite wind-up, front-only bites and escape protection.
+  - Danger markers and the HUNTED warning.
+  - Spawn shield, safest spawn and no repeat-kill reward.
+  - Retimed XP needs and the bite streak.
+- **Pass 2:**
+  - One ability per animal: Scurry, Dash, Burst Climb, Pounce, Food Call, on Q / X / a touch button.
+  - Gliding drains half the stamina.
+  - Perches refill twice as fast.
+  - Ridge updrafts.
+  - Each bird has its own flight tuning.
+- **Gotcha:** `SoundController` in Studio differs from git (an edit made only in Studio, not mine). Whoever owns it
+  should put it on disk.

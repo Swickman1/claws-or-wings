@@ -7,6 +7,10 @@
 	  H.Scene(kit, parent, w, h, at, role, z)          a card's window onto its dusk; returns the window, lit(on)
 	  H.Chip(kit, parent, role, at, C, z)              the LAND / FLYING pill, right-anchored
 	  H.Button(kit, parent, w, h, at, word, size, z, key?)  the Sun block (key = its keyboard chip); returns lit(on)
+	  H.Coin(kit, parent, size, at, z)                 a coin (Sun disc, ring, glint)
+	  H.PriceButton(kit, parent, w, h, at, coin, size, z)  the Sun price block; returns { Holder, Lit, Paint(state, word) }
+	  H.CloseButton(kit, parent, size, cross, thick, at, z)  a round night button with a cross
+	  H.Meter(kit, parent, w, h, at, color)            a thin meter safe inside rotated cards; returns its fill
 	  H.Bar(kit, parent, w, h, at, color, lit)         a progress bar; returns its fill (X scale = how full) and paint(c, lit)
 	  H.Falling(kit, parent, size, at, color, ...)     a down chevron bobbing downward (stamina running low)
 	  H.PadButton(parent, turned, name)                a touch action button in Roblox's jump button art
@@ -167,6 +171,68 @@ function H.Button(kit, parent: Instance, w: number, h: number, at: UDim2, word: 
 	return function(on: boolean)
 		Kit.Tween(face, 0.15, { BackgroundColor3 = if on then C.SunLit else C.Sun })
 	end
+end
+
+-- a coin: a Sun disc on its rim, with a stamped ring and a glint. Returns its holder
+function H.Coin(kit, parent: Instance, size: number, at: UDim2, z: number): Frame
+	local coin = kit:Box(parent, size, size, { pos = at, anchor = MID, z = z, name = "Coin" })
+	kit:Fill(coin, size, size, C.SunShade, { pos = px(0, size * 0.1), corner = 0, z = z })
+	kit:Fill(coin, size, size, C.Sun, { corner = 0, z = z + 1 })
+	local ring = kit:Box(coin, size * 0.62, size * 0.62, { pos = CENTRE, anchor = MID, corner = 0, z = z + 2 })
+	local line = Instance.new("UIStroke")
+	line.Color, line.Thickness, line.Transparency, line.Parent = C.SunShade, math.max(2, size * 0.08), 0.2, ring
+	kit:Fill(coin, size * 0.22, size * 0.22, C.SunLit, { pos = UDim2.fromScale(0.3, 0.28), anchor = MID, corner = 0, z = z + 3 })
+	return coin
+end
+
+-- the Sun price block: a coin and the price; paint(state, word) turns it "Buy" (Sun), "Poor" or "Full" (slate, quiet).
+-- Returns { Holder, Lit(on), Paint(state, word) }
+function H.PriceButton(kit, parent: Instance, w: number, h: number, at: UDim2, coinSize: number, size: number, z: number)
+	local b = kit:Box(parent, w, h, { pos = at, z = z, name = "Buy" })
+	local shade = kit:Fill(b, w, h, C.SunShade, { pos = px(0, S.Drop.Button), corner = S.Button })
+	local face = kit:Fill(b, w, h, C.Sun, { corner = S.Button, z = 2 })
+	local row = kit:Box(b, 0, h, { pos = px(w / 2, 0), anchor = V(0.5, 0), z = 3, name = "Row" })
+	row.AutomaticSize = Enum.AutomaticSize.X
+	local list = Instance.new("UIListLayout")
+	list.FillDirection, list.VerticalAlignment, list.Padding, list.SortOrder = Enum.FillDirection.Horizontal, Enum.VerticalAlignment.Center, UDim.new(0, 8), Enum.SortOrder.LayoutOrder
+	list.Parent = row
+	local coinHolder = kit:Box(row, coinSize, coinSize, {})
+	coinHolder.LayoutOrder = 1
+	H.Coin(kit, coinHolder, coinSize, CENTRE, 4)
+	local word = kit:Text(row, "", "Display", size, C.Bark, 0, h, { z = 4 })
+	word.AutomaticSize, word.LayoutOrder = Enum.AutomaticSize.X, 2
+	local state = "Buy"
+	return {
+		Holder = b,
+		Lit = function(on: boolean)
+			if state == "Buy" then
+				Kit.Tween(face, 0.15, { BackgroundColor3 = if on then C.SunLit else C.Sun })
+			end
+		end,
+		Paint = function(s: string, text: string)
+			state, word.Text = s, text
+			local live = s == "Buy"
+			face.BackgroundColor3, shade.BackgroundColor3 = if live then C.Sun else C.Slate, if live then C.SunShade else C.Deep
+			word.TextColor3 = if live then C.Bark else C.Paper
+			coinHolder.Visible = s ~= "Full"
+		end,
+	}
+end
+
+-- a thin pill meter that sizes its fill instead of clipping it (clipping fails inside a rotated card). Returns the fill:
+-- its X scale is how full it is
+function H.Meter(kit, parent: Instance, w: number, h: number, at: UDim2, color: Color3): Frame
+	local track = kit:Fill(parent, w, h, C.Slate, { pos = at, corner = 0, z = 8, name = "Meter" })
+	return kit:Fill(track, 0, 0, color, { size = UDim2.fromScale(0, 1), corner = 0, z = 9, name = "Fill" })
+end
+
+-- a round night button with a paper cross (close). Returns its holder
+function H.CloseButton(kit, parent: Instance, size: number, cross: number, thick: number, at: UDim2, z: number): Frame
+	local holder = H.Panel(kit, parent, size, size, 0, S.Drop.Pill, { pos = at, anchor = MID, z = z, name = "Close" })
+	for _, turn in { 45, -45 } do
+		kit:Fill(holder, cross, thick, C.Paper, { pos = UDim2.fromScale(0.5, 0.5), anchor = MID, rot = turn, corner = 0, z = 3 })
+	end
+	return holder
 end
 
 -- a pill track; the fill is a window sliding open over a full pill, with a bright line and a light at its tip.

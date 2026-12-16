@@ -44,6 +44,19 @@ return {
 		Sparks = { Count = 3, Size = 22, Reach = 46, Time = 0.6 }, -- fireflies thrown from the bar's tip on a gain
 	},
 
+	-- The animal's ability button (AbilityController.State, AbilityConfig), in the pad's safe-area ScreenGui, real px.
+	-- Right / Bottom = px from the safe edge to the button's centre: on touch it sits left of the jump / Up-Down pad.
+	Ability = {
+		Small = { Size = 62, Right = 145, Bottom = 70 },
+		Large = { Size = 96, Right = 250, Bottom = 180 },
+		Desktop = { Size = 78, Right = 70, Bottom = 120 },
+		Icon = 0.5, -- share of the button
+		Name = { Size = 15, H = 20, Gap = 4 }, -- the ability's name under the button
+		Num = 0.36, -- the seconds left, as a share of the button
+		Key = { Size = 15, W = 26, H = 24 }, -- the key chip (Q) on keyboard / pad
+		Pop = { From = 0.82, Time = 0.25 },
+	},
+
 	-- Flying animals (FlightController.State, FlightConfig): the stamina pill over the XP strip and the touch Up / Down pad
 	Flight = {
 		-- the pill: centred, Above px over the XP strip's top; Hide = how far it drops (and fades) while you walk
@@ -95,9 +108,37 @@ return {
 		Close = 0.3,
 	},
 
+	-- The coin purse on the HUD (top left, under Roblox's buttons) and the camp shop it opens (ShopConfig items; the
+	-- server is ShopService). Purse.Key opens it on a keyboard; Esc / the cross closes it.
+	Shop = {
+		Coin = "Cash", -- the player attribute holding your coins (DataConfig.Currency, mirrored by DataService)
+		Charm = "Charm", -- a charm count is the player attribute Charm<Id> (ShopService)
+		Purse = { X = 24, Y = 66, W = 150, H = 48, Coin = 30, CoinX = 28, NumX = 52, Size = 26, Count = 0.5,
+			Button = { W = 92, H = 48, Gap = 10, Word = "Shop", Size = 24 }, Key = Enum.KeyCode.B },
+		Title = { Word = "Camp Shop", Y = 26, W = 600, H = 52, Size = 42, Drop = 4, Enter = -170 },
+		Wallet = { Y = 92, W = 170, H = 48 }, -- your coins, under the title
+		Phone = { Title = { X = -60, Y = 12, Size = 32, W = 360 }, Wallet = { X = 230, Y = 14 }, Top = 72, Foot = 40 },
+		Close = { Size = 56, Right = 40, Y = 30, Cross = 26, Thick = 6 },
+		Card = { W = 300, H = 420, Gap = 26, Top = 160, Foot = 60 },
+		Window = { X = 14, Y = 14, W = 272, H = 150, Icon = 104, Glow = 240, Scene = "Land" }, -- Scene = a LookConfig.Dusk scene
+		Kind = { X = 24, Y = 128, H = 26, Size = 14, Pad = 10, Boost = "%d MIN BOOST", Charm = "CHARM" },
+		Name = { X = 18, Y = 174, W = 264, Size = 34, High = 40 },
+		Blurb = { X = 18, Y = 216, W = 264, High = 60, Size = 18, Tr = 0.12 },
+		Status = { Y = 290, H = 30, Size = 17, Tr = 0.15, Bar = { W = 264, H = 10, Y = 322 }, Pip = { Size = 18, Gap = 8 },
+			Off = "Not running", On = "%s left", Have = "You have %d / %d" },
+		Button = { X = 14, Y = 346, H = 56, Size = 28, Coin = 26, Full = "Full", Poor = "Need %d more", Busy = "Try again" },
+		Feel = { grow = 1.03, press = 0.97, lift = 8 },
+		Deal = { Y = 640, First = 0.08, Gap = 0.08 },
+		Bought = { Kick = { Scale = 3, Rot = -20 }, Flies = { Count = 12, Size = 30, Reach = 260, Time = 0.8 } },
+		Shake = { X = 520, Hold = 1.4 }, -- a refused buy: px/s knocked sideways, seconds its reason stays on the button
+		Leave = 0.3, -- seconds the screen takes to leave
+		-- each item's picture (an Art name) and colour (a LookConfig.Color name)
+		Items = { XpBoost = { Icon = "fx_star", Tint = "Leaf" }, ReachBoost = { Icon = "paw", Tint = "Ember" }, Survivor = { Icon = "moon", Tint = "Sky" } },
+	},
+
 	Sounds = { -- interface moment -> SoundConfig name
 		Hover = "Hover", Click = "Click", Open = "EvolveOpen", Deal = "EvolveDeal", Pick = "EvolvePick", Sting = "EvolveSting",
-		Tick = "Tick", Gain = "Gain", Full = "XpFull",
+		Tick = "Tick", Gain = "Gain", Full = "XpFull", Buy = "Purchase", Nope = "Error",
 	},
 	GainPitch = { From = 1.3, To = 2 }, -- the gain tick climbs as the bar fills
 }

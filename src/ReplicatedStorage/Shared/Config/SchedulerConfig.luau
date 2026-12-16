@@ -3,8 +3,8 @@
 	2026-10-17 perf pass: "fully professional in the MicroProfiler"). Every client per-frame job runs from ONE
 	RenderStepped and ONE Heartbeat connection, each job inside its own debug.profilebegin(<Name>) block, so the
 	MicroProfiler shows "Scheduler.Render" / "Scheduler.Heartbeat" with a named child per system.
-	  Tiers     Phase = "Render" (RenderStepped: anything the camera draws this frame) or "Heartbeat" (logic, input sends,
-	            audio); Hz = how often the job runs (nil = every frame). A reduced-rate job gets the real time since its
+	  Tiers     Phase = "Render" (RenderStepped: anything the camera draws this frame), "Simulation" (PreSimulation:
+	            character joint poses, after the Animator) or "Heartbeat" (logic, input sends, audio); Hz = how often the job runs (nil = every frame). A reduced-rate job gets the real time since its
 	            last run as dt, so time-based motion lands exactly where it would have at full rate.
 	  Lod       Scheduler.Due(item, dt, position, radius) for one moving thing: nil = skip it this frame (off screen, or far
 	            and not due yet), else the seconds owed since it last moved. Within Near studs of the camera it moves every
@@ -21,6 +21,9 @@ return {
 		Frame = { Phase = "Render" }, -- cameras, cutscenes, own pets, anything the eye tracks
 		Motion = { Phase = "Render" }, -- decor motion: runs every frame, each item through Scheduler.Due (Lod below)
 		Gui = { Phase = "Render", Hz = 30 }, -- GUI text / numbers that change slower than the eye can see (countdowns, labels, auto scroll)
+		-- Motor6D.Transform on a Humanoid character: its Animator rewrites every joint after RenderStepped, so a pose written
+		-- at Render never reaches the parts. PreSimulation runs after the Animator and before physics places the parts.
+		Joints = { Phase = "Simulation" },
 		Step = { Phase = "Heartbeat" }, -- every simulation step (input sends)
 		Audio = { Phase = "Heartbeat", Hz = 20 }, -- volume eases
 		Logic = { Phase = "Heartbeat", Hz = 10 }, -- state checks (guides, billboard open / close, zone checks)

@@ -1,5 +1,5 @@
 --[[
-	Scheduler — the client's ONE RenderStepped + ONE Heartbeat connection (SchedulerConfig). Every per-frame client job binds
+	Scheduler — the client's ONE RenderStepped + ONE PreSimulation + ONE Heartbeat connection (SchedulerConfig). Every per-frame client job binds
 	here instead of connecting its own signal, and runs inside debug.profilebegin(<Name>) so the MicroProfiler shows one
 	labelled block per system under "Scheduler.Render" / "Scheduler.Heartbeat".
 	  local job = Scheduler.Bind(name, tier, fn)   fn(dt) every frame of that tier (dt = real seconds since its last run)
@@ -29,7 +29,7 @@ function Job:Stop()
 	self.On = false
 end
 
-local lists = { Render = {}, Heartbeat = {} }
+local lists = { Render = {}, Simulation = {}, Heartbeat = {} }
 local camera = { CFrame = CFrame.identity, Eye = Vector3.zero, TanX = 1, TanY = 1, SecX = 1.5, SecY = 1.5 }
 local stagger = 0
 
@@ -153,6 +153,12 @@ RunService.RenderStepped:Connect(function(dt)
 	debug.profilebegin("Scheduler.Render")
 	readCamera()
 	run(lists.Render, dt)
+	debug.profileend()
+end)
+
+RunService.PreSimulation:Connect(function(dt)
+	debug.profilebegin("Scheduler.Simulation")
+	run(lists.Simulation, dt)
 	debug.profileend()
 end)
 
