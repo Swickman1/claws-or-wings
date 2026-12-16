@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local AnimalConfig = require(ReplicatedStorage.Shared.Config.AnimalConfig)
+local InterfaceConfig = require(ReplicatedStorage.Shared.Config.InterfaceConfig)
 local Config = require(ReplicatedStorage.Shared.Config.EvolveConfig)
 local XpBarConfig = require(ReplicatedStorage.Shared.Config.XpBarConfig)
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
@@ -23,7 +24,7 @@ local EvolveController = {}
 local player = Players.LocalPlayer
 local view
 local timer -- Scheduler job while an offer is open
-local offer: { Options: { string }, Deadline: number }? = nil
+local offer: { Id: number, Options: { string }, Deadline: number }? = nil -- Id goes back with the pick
 
 local function closed()
 	offer = nil
@@ -39,7 +40,7 @@ local function pick(id: string)
 	if not offer then
 		return
 	end
-	Net.Get("EvolveChoose"):Fire({ Id = id })
+	Net.Get("EvolveChoose"):Fire({ OfferId = offer.Id, Animal = id })
 	view:Pick(id)
 	closed()
 end
@@ -63,11 +64,23 @@ local function open(payload)
 end
 
 function EvolveController.Start()
+	if InterfaceConfig.NewUI then -- the game's own interface (InterfaceController) draws this instead
+		return
+	end
 	view = EvolveView.new({ Pick = pick, Sound = SoundController.Play })
+	-- taste-ok: one-client-connect never runs with InterfaceController: Start returns above while InterfaceConfig.NewUI
 	Net.Get("EvolveOffer"):Connect(open)
+	-- taste-ok: one-client-connect never runs with InterfaceController: Start returns above while InterfaceConfig.NewUI
 	Net.Get("EvolveDone"):Connect(function(payload)
 		if offer then -- the server chose (time ran out): show that card as the pick
 			view:Pick(payload.To)
+			closed()
+		end
+	end)
+	-- taste-ok: one-client-connect never runs with InterfaceController: Start returns above while InterfaceConfig.NewUI
+	Net.Get("EvolveCancel"):Connect(function()
+		if offer then -- died while choosing: the cards go without a pick
+			view:Close()
 			closed()
 		end
 	end)

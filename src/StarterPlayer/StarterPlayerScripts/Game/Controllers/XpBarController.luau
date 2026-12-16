@@ -8,6 +8,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalConfig = require(ReplicatedStorage.Shared.Config.AnimalConfig)
+local InterfaceConfig = require(ReplicatedStorage.Shared.Config.InterfaceConfig)
 local Config = require(ReplicatedStorage.Shared.Config.XpBarConfig)
 local XpBarView = require(ReplicatedStorage.Shared.Modules.PackViews.XpBarView)
 local ClientState = require(script.Parent.Parent.State.ClientState)
@@ -47,6 +48,9 @@ local function refreshAnimal()
 end
 
 function XpBarController.Start()
+	if InterfaceConfig.NewUI then -- the game's own interface (InterfaceController) draws this instead
+		return
+	end
 	view = XpBarView.new({ Sound = SoundController.Play })
 	ClientState.On(Config.Events.Hidden, function(hidden: boolean)
 		view:SetHidden(hidden)

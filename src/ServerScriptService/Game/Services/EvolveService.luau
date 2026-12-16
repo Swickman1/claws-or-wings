@@ -3,8 +3,10 @@
 	(GrowService) owns XP and tells this service the bar is full by setting the player attribute ReadyToEvolve.
 
 	  ReadyToEvolve = true (set by GrowService)   -> the choice is offered (bridge EvolveOffer), the player is shielded
-	  the pick, or the timer running out          -> Animal = the new id, ReadyToEvolve = false, then
+	  the pick ({ OfferId, Animal } - a stale OfferId is dropped), or the timer running out -> Animal = the new id, ReadyToEvolve = false, then
 	  EvolveService.Evolved:Fire(player, fromId, toId)   (the same BindableEvent is ServerScriptService.EvolveEvents.Evolved)
+	  death while choosing                        -> that offer is void (bridge EvolveCancel closes the cards);
+	                                                 ReadyToEvolve stays true, so the next body gets a fresh offer
 	  EvolveService.SetAnimal(player, id)         puts the player in an animal and adds it to their Index
 
 	Player attributes it writes: Animal, ReadyToEvolve (back to false), EvolveShield (true while choosing and
@@ -29,8 +31,11 @@ EvolveService.Evolved.Name = "Evolved"
 EvolveService.Evolved.Parent = events
 events.Parent = ServerScriptService
 
-type Offer = { Options: { string }, Deadline: number }
+-- every offer gets a new Id; the client sends it back with the pick, so a pick for a voided offer
+-- (sent before death, arriving after respawn) never matches the fresh offer, even with the same animals
+type Offer = { Id: number, Options: { string }, Deadline: number }
 local pending: { [Player]: Offer } = {}
+local lastOfferId = 0
 local shieldToken: { [Player]: number } = {}
 
 local function setShield(player: Player, on: boolean)
@@ -86,7 +91,8 @@ local function open(player: Player)
 		player:SetAttribute("ReadyToEvolve", false)
 		return
 	end
-	local offer: Offer = { Options = options, Deadline = Workspace:GetServerTimeNow() + Config.ChoiceSeconds }
+	lastOfferId += 1
+	local offer: Offer = { Id = lastOfferId, Options = options, Deadline = Workspace:GetServerTimeNow() + Config.ChoiceSeconds }
 	pending[player] = offer
 	setShield(player, true)
 	Net.Get("EvolveOffer"):Fire(player, offer)
@@ -97,6 +103,13 @@ local function open(player: Player)
 	end)
 end
 
+local function cancel(player: Player)
+	if pending[player] then
+		pending[player] = nil
+		Net.Get("EvolveCancel"):Fire(player, {})
+	end
+end
+
 function EvolveService.Start()
 	for _, problem in AnimalConfig.Validate() do
 		warn("[AnimalConfig] " .. problem)
@@ -104,8 +117,13 @@ function EvolveService.Start()
 
 	Net.Get("EvolveChoose"):Connect(function(player: Player, payload)
 		local offer = pending[player]
-		if offer and typeof(payload) == "table" and table.find(offer.Options, payload.Id) then
-			finish(player, payload.Id)
+		if
+			offer
+			and typeof(payload) == "table"
+			and payload.OfferId == offer.Id
+			and table.find(offer.Options, payload.Animal)
+		then
+			finish(player, payload.Animal)
 		end
 	end)
 	Net.Get("EvolveReady"):Connect(function(player: Player)
@@ -120,11 +138,22 @@ function EvolveService.Start()
 		player:GetAttributeChangedSignal("ReadyToEvolve"):Connect(function()
 			open(player)
 		end)
-		player.CharacterAdded:Connect(function()
-			if player:GetAttribute("EvolveShield") then
+		local function spawned(character: Model)
+			-- dying while choosing voids that offer; the bar is still full, so the new body gets a fresh one
+			local humanoid = character:WaitForChild("Humanoid") :: Humanoid
+			humanoid.Died:Once(function()
+				cancel(player)
+			end)
+			if player:GetAttribute("ReadyToEvolve") == true then
+				open(player)
+			elseif player:GetAttribute("EvolveShield") then
 				setShield(player, true)
 			end
-		end)
+		end
+		player.CharacterAdded:Connect(spawned)
+		if player.Character then
+			task.spawn(spawned, player.Character)
+		end
 		open(player)
 	end
 	Players.PlayerAdded:Connect(joined)
