@@ -17,3 +17,11 @@ short summary in the message.
 
 Open questions for people:
 - Working title "Claws or Wings": keep or change?
+
+## UI rebuild (Rook, 2026-12-15, thread 2741)
+- Preston: no UI pack template, build from scratch with the Deadly Hide and Seek METHOD; then (2794) NOT its look:
+  the game gets its own simple wildlife look at that quality.
+- Done in `uilab/` (not `src/`: Atlas held all of `src`): kit, XP strip, evolve posters, host. Works in a lab playtest
+  on desktop and iPhone 13. Skin shown is a stand-in. Details and go-live steps: `uilab/README.md`.
+- Next: wildlife look approved by Preston (run 585) -> reskin `HudStyles` + art -> move into `src/` once Atlas narrows
+  its claim -> switch off XpBarController / EvolveController -> playtest the live bridges.
