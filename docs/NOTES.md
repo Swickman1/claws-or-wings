@@ -210,3 +210,12 @@
 - Forge's painted terrain: MaterialService CoW_* overrides (v27).
 - NOT seen rendered yet (Studio viewport not drawing on AI_PC or Rook's PC): texture orientation unchecked.
 - Rerun place_props.luau after re-importing props; it replaces Workspace.Map.Props. build_map.luau rerun rebuilds slots (then rerun props).
+
+## Diet food, coins and the shop (Atlas, 2026-12-16, place v32)
+- Food is what each animal really eats: GrowConfig.Food Kinds have a Diet (Plant / Bug / Egg / Meat / Fish), a Stage (smallest tier) and Coins. AnimalConfig DIET lists each animal's groups; GrowMath.CanEat(animal, kind) = diet + size. Food you can't eat is drawn faded.
+- Fish only spawn in zones with the Water attribute (Workspace.FoodZones.Pond, 60x60 on the pond, in build_map.luau too); land zones never get fish.
+- Food models: GrowController clones ReplicatedStorage.FoodModels.<Id> (Seeds, Berries, Beetle, Worm, Clover, Carrot, Egg, Meat, Fish) when Forge's pack is imported; coloured balls until then.
+- Coins = DataConfig currency Cash: food Coins per bite, kills pay ShopConfig.KillCoins x victim tier.
+- ShopConfig / ShopService: Double XP (150, 5 min), Long Snout reach x1.4 (100, 5 min), Survivor Charm (400, keep your animal on the next death, max 3, saved in data.Charms). Bridges ShopBuy { Id } -> ShopResult { Id, Ok, Reason }. Rook builds the screen + coin counter.
+- Playtested (solo): Mouse skipped meat, ate seeds (+4 XP, +1 coin); fish 80/80 at the pond; buying XpBoost + Survivor worked (prices set to 1 for the test, restored); Rabbit died with a charm and stayed a Rabbit, charm used.
+- Gotcha: execute_luau requires get their own module copies (DataService there has no profiles), so test purchases through the real bridges, not by calling services from the command bar.

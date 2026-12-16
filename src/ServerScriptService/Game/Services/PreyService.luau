@@ -16,6 +16,8 @@ local GrowMath = require(ReplicatedStorage.Shared.Modules.GrowMath)
 local Ground = require(ReplicatedStorage.Shared.Modules.Ground)
 local Flight = require(ReplicatedStorage.Shared.Config.FlightConfig)
 local GrowService = require(script.Parent.GrowService)
+local DataService = require(script.Parent.DataService)
+local ShopConfig = require(ReplicatedStorage.Shared.Config.ShopConfig)
 
 local PreyService = {}
 
@@ -75,6 +77,7 @@ local function watch(humanoid: Humanoid)
 		local victim = owner and animalOf(owner)
 		if eater and eater.Parent and victim then
 			GrowService.Give(eater, math.floor(GrowConfig.Need[victim.tier] * Config.KillXp))
+			DataService.AddCash(eater, ShopConfig.KillCoins * victim.tier)
 		end
 	end)
 	humanoid.AncestryChanged:Connect(function()

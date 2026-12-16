@@ -16,8 +16,10 @@ function GrowMath.Reach(tier: number, xp: number, need: number): number
 	return Config.Reach * GrowMath.Scale(tier, xp, need)
 end
 
-function GrowMath.CanEat(tier: number, kind: number): boolean
-	return tier >= Config.Food.Kinds[kind].Stage
+-- `animal` is an AnimalConfig entry. It can eat a food kind that is in its diet and not too big for its tier.
+function GrowMath.CanEat(animal, kind: number): boolean
+	local food = Config.Food.Kinds[kind]
+	return food ~= nil and animal.tier >= food.Stage and table.find(animal.diet or {}, food.Diet) ~= nil
 end
 
 return GrowMath
