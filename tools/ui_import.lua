@@ -5,8 +5,8 @@
 	runtime template store ReplicatedStorage.UiPack that Shared/Modules/UiPack clones from.
 
 	Run from execute_luau in Edit mode (HttpEnabled toggled on, PlaceId guard first):
-	  loadstring(Http:GetAsync("http://127.0.0.1:35218/ui_import.lua?" .. tick()))()({
-	      Port = 35219, In = "ui/GameUI.json", Parent = game.ReplicatedStorage, Name = "UiPack" })
+	  loadstring(Http:GetAsync("http://127.0.0.1:35642/ui_import.lua?" .. tick()))()({
+	      Port = 35643, In = "ui/GameUI.json", Parent = game.ReplicatedStorage, Name = "UiPack" })
 	Builds outside the DataModel, then parents once (yields every Chunk instances so Studio stays live).
 ]]
 local Http = game:GetService("HttpService")

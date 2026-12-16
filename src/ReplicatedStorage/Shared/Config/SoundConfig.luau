@@ -53,6 +53,14 @@ return {
 		LevelUp = { Id = "rbxassetid://77566342592571", Volume = 0.6 }, -- Milestone LevelUp
 		RebirthBell = { Id = "rbxassetid://103516326607012", Volume = 0.8 }, -- Rebirth celebration
 		YourTurn = { Id = "rbxassetid://9045751375", Volume = 0.8 }, -- Intro title slam
+
+		-- Evolve choice + XP bar (EvolveConfig.Sounds, XpBarConfig.Sounds)
+		Hover = { Id = "rbxassetid://4612375802", Volume = 0.12, Pitch = 1.5 }, -- a soft tick as the pointer lands on a card
+		EvolveOpen = { Id = "rbxassetid://77566342592571", Volume = 0.6 }, -- the "magical UI" chime: the cards arrive
+		EvolveDeal = { Id = "rbxassetid://9112751536", Volume = 1.6 }, -- bubble bloop per card, pitched up card to card
+		EvolvePick = { Id = "rbxassetid://3406813517", Volume = 0.7 }, -- "Power_Up": the pick
+		EvolveSting = { Id = "rbxassetid://4612374495", Volume = 0.5, Pitch = 1.1 }, -- bling over the power-up
+		XpFull = { Id = "rbxassetid://103516326607012", Volume = 0.5 }, -- achievement bell: the bar is full
 	},
 	-- The button audit: every GuiButton in PlayerGui gets the press feel + Click, unless Ui.Feel already hooked it
 	-- (attribute FeelAttr) or it sits under a ScreenGui whose name starts with one in Skip (TopbarPlus has its own feel;

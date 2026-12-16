@@ -1,7 +1,7 @@
 --[[
 	ui_previews.lua — fake-data previews of every pack-built window, for edit-mode screenshots (ui_preview.lua
 	does the fresh-require swap). Nothing here touches save data, bridges or the LocalPlayer.
-	  local run = loadstring(Http:GetAsync("http://127.0.0.1:35218/ui_previews.lua?" .. tick()))()
+	  local run = loadstring(Http:GetAsync("http://127.0.0.1:35642/ui_previews.lua?" .. tick()))()
 	  run(Http, "Rewards", { Tab = "Playtime" })   -- "Shop" | "Rewards" | "Rebirth" | "Upgrades" | "Settings"
 	                                               -- | "ShopOffer" | "Clear"
 	Views a game adds (an Index, its own upgrade rows) get a BUILD entry here in the game's copy.
@@ -144,7 +144,7 @@ function BUILD.ShopOffer(req, root)
 end
 
 return function(Http, name: string, opts)
-	local preview = loadstring(Http:GetAsync("http://127.0.0.1:35218/ui_preview.lua?" .. tick()))()
+	local preview = loadstring(Http:GetAsync("http://127.0.0.1:35642/ui_preview.lua?" .. tick()))()
 	if name == "Clear" then
 		preview.Clear()
 		return "cleared"

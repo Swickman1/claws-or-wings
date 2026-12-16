@@ -30,10 +30,8 @@ return {
 		Main = {
 			Volume = 1,
 			Tracks = {
-				"rbxassetid://9040172578", -- APM "Trickle" (playful)
 				"rbxassetid://1839782598", -- APM "Gentle Day"
 				"rbxassetid://9042169165", -- APM "Glass Half Full"
-				"rbxassetid://1840383905", -- APM "Happy Shoppers" (the kit author's pick)
 			},
 		},
 		Calm = {
