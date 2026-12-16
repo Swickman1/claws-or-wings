@@ -4,12 +4,12 @@
   "axes": "+Y forward, +X = the animal's left, +Z up, origin on the ground under the body",
   "restBoundsMeasured": {
     "min": [
-      -0.355,
-      -2.015,
+      -0.353,
+      -2.007,
       0.005
     ],
     "max": [
-      0.355,
+      0.353,
       1.441,
       1.99
     ]
@@ -258,7 +258,7 @@
         0.7,
         1.22
       ],
-      "quads": 528
+      "quads": 544
     },
     {
       "name": "EarL",
@@ -288,7 +288,7 @@
         0.5,
         0.8
       ],
-      "quads": 146
+      "quads": 166
     },
     {
       "name": "LegFR",
@@ -298,7 +298,7 @@
         0.5,
         0.8
       ],
-      "quads": 146
+      "quads": 166
     },
     {
       "name": "LegBL",
@@ -308,7 +308,7 @@
         -0.6,
         0.84
       ],
-      "quads": 146
+      "quads": 166
     },
     {
       "name": "LegBR",
@@ -318,7 +318,7 @@
         -0.6,
         0.84
       ],
-      "quads": 146
+      "quads": 166
     },
     {
       "name": "Tail1",
@@ -328,7 +328,7 @@
         -0.86,
         1.06
       ],
-      "quads": 82
+      "quads": 110
     },
     {
       "name": "Tail2",
@@ -338,7 +338,7 @@
         -1.2431,
         0.9451
       ],
-      "quads": 82
+      "quads": 110
     },
     {
       "name": "Tail3",

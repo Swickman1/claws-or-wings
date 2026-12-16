@@ -1,16 +1,16 @@
 {
  "paint": {
   "nan": false,
-  "lum_min": 0.03945440043204005,
-  "lum_min_visible": 0.03861328645191357,
-  "coverage": 0.6660604476928711,
+  "lum_min": 0.04041027056172403,
+  "lum_min_visible": 0.040375602872716715,
+  "coverage": 0.6485681533813477,
   "clash": 0,
-  "islands": 95
+  "islands": 102
  },
  "size": 1024,
- "density_median": 239.26267754109534,
- "density_p10": 218.06113609707404,
- "density_p90": 270.9100429665754,
+ "density_median": 229.7828837332941,
+ "density_p10": 204.4423267039864,
+ "density_p90": 267.3379255863617,
  "roughness_min": 0.9105169177055359,
  "roughness_mean": 0.949933648109436
 }

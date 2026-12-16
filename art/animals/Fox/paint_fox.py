@@ -61,6 +61,8 @@ SHOTS = [("rest_three_quarter.png", "rest", (6.5, 5.6, 4.0), (0, -0.3, 1.0), 50)
          ("player_distance.png", "rest", (20.0, 17.0, 12.0), (0, -0.3, 1.0), 50),
          ("eat_side.png", "eat", (10.0, -0.3, 1.3), (0, -0.3, 1.0), 40),
          ("tailUp_side.png", "tailUp", (10.0, -0.3, 1.3), (0, -0.3, 1.0), 40),
-         ("poseB_closeup_joints.png", "poseB", (2.6, 0.3, 1.3), (0.1, 0.0, 0.9), 50)]
+         ("poseB_closeup_joints.png", "poseB", (2.6, 0.3, 1.3), (0.1, 0.0, 0.9), 50),
+         ("tailUpSwish_back.png", "tailUpSwish", (-3.2, -4.2, 2.6), (0, -1.3, 1.0), 50),
+         ("poseB_closeup_tail.png", "poseB", (2.4, -2.6, 2.0), (0, -1.3, 0.9), 50)]
 KW = dict(ao_dist=0.5, freq=0.3, edge_w=0.03, edge_s=0.6, ao_s=0.5, seed=13, ss=2, bleed=14)
 run(HERE, "Fox", 1024, TONES, EDGE_HL, EDGE_DK, region_of, CFG, SHOTS, KW)

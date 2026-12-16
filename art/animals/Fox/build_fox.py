@@ -5,7 +5,7 @@ What changed against the first Fox: 20-sided torso/head with per-ring shape (dee
 profiles (round silhouette, no steps), a cheek ruff, bigger triangular ears, slimmer legs with elbow/thigh/hock shape and
 rounded paws (were boxes), a longer, fuller tail with a white tip painted (not a white third).
 """
-import os, sys
+import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "kit"))
 from creaturekit import Creature, Y, X, DOWN
@@ -46,10 +46,11 @@ for sx in (1, -1):
     ax = Vector((sx, 0.5, 0.15)).normalized()
     c = Vector((sx * 0.19, 1.02, 1.52))
     lathe2(K, p, [(c + ax * dx, ax, r, 1.0, 0.8) for dx, r in [(-0.04, 0.034), (0.0, 0.046), (0.022, 0.036), (0.036, 0.012)]], 8, "Eye")
-    # cheek ruff tuft, pointing back-out-down (pale)
-    d = Vector((sx * 0.62, -0.55, -0.45)).normalized()
-    c = Vector((sx * 0.20, 0.86, 1.28))
-    lathe2(K, p, [(c + d * t, d, r, 1.0, 0.55) for t, r in [(-0.04, 0.05), (0.03, 0.10), (0.12, 0.08), (0.20, 0.035)]], 8, "Pale")
+    # cheek ruff: a thick tuft swept back along the jaw, rooted inside the cheek (round section, no flat flap)
+    d = Vector((sx * 0.30, -0.88, -0.30)).normalized()
+    c = Vector((sx * 0.15, 0.90, 1.28))
+    lathe2(K, p, [(c + d * t, d, r, 1.0, 0.85) for t, r in
+                  [(-0.08, 0.05), (-0.02, 0.095), (0.06, 0.105), (0.15, 0.075), (0.23, 0.014)]], 8, "Pale")
 
 # ---- ears: big, triangular, thin front-to-back
 ear_dir = Vector((0.25, -0.1, 1.0)).normalized()
@@ -63,7 +64,7 @@ K.mirror("EarL", "EarR", parent="Head")
 p = K.part("LegFL", (0.17, 0.50, 0.80), "Body1")
 x, y = 0.17, 0.50
 rs = lathe2(K, p, [(Vector((x, y, z)), DOWN, r, su, sv) for z, r, su, sv in
-                   [(0.90, 0.10, 1.0, 1.1), (0.76, 0.115, 0.9, 1.15), (0.58, 0.085, 0.9, 1.0), (0.44, 0.066, 1.0, 1.0),
+                   [(0.98, 0.06, 1.0, 1.0), (0.92, 0.10, 0.95, 1.1), (0.84, 0.115, 0.9, 1.15), (0.74, 0.11, 0.9, 1.12), (0.58, 0.085, 0.9, 1.0), (0.44, 0.066, 1.0, 1.0),
                     (0.30, 0.058, 1.0, 1.0), (0.16, 0.052, 1.0, 1.0), (0.08, 0.055, 1.0, 1.0), (0.055, 0.05, 1.0, 1.0)]], N_LEG, "Fur")
 paw(K, p, Vector((x, y + 0.05, 0.045)), 0.21, 0.12, 0.085, "Dark")
 p.sink = rs[0]
@@ -72,7 +73,8 @@ K.mirror("LegFL", "LegFR", parent="Body1")
 # ---- hind legs: full thigh past the hips, hock angled back, rounded paw
 p = K.part("LegBL", (0.18, -0.60, 0.84), "Body2")
 d1, d2, d3 = Vector((0.15, 0.2, -1)).normalized(), Vector((0, -0.1, -1)).normalized(), Vector((0, -0.3, -1)).normalized()
-rs = lathe2(K, p, [(Vector((0.17, -0.62, 0.92)), d1, 0.10, 1.0, 1.0), (Vector((0.21, -0.60, 0.80)), d1, 0.17, 0.75, 1.15),
+rs = lathe2(K, p, [(Vector((0.16, -0.62, 1.00)), d1, 0.07, 1.0, 1.0), (Vector((0.18, -0.615, 0.93)), d1, 0.125, 0.85, 1.08),
+                   (Vector((0.20, -0.605, 0.84)), d1, 0.16, 0.77, 1.14), (Vector((0.215, -0.59, 0.74)), d1, 0.165, 0.76, 1.14),
                    (Vector((0.23, -0.56, 0.64)), d1, 0.15, 0.78, 1.10), (Vector((0.23, -0.53, 0.50)), d2, 0.10, 0.9, 1.0),
                    (Vector((0.22, -0.58, 0.36)), d3, 0.07, 1.0, 1.0), (Vector((0.22, -0.63, 0.22)), d3, 0.058, 1.0, 1.0),
                    (Vector((0.22, -0.65, 0.10)), d3, 0.052, 1.0, 1.0), (Vector((0.22, -0.66, 0.06)), d3, 0.05, 1.0, 1.0)], N_LEG, "Fur")
@@ -97,15 +99,21 @@ def rad(s):
 SEG = [("Tail1", "Body2", 0.0, 0.40), ("Tail2", "Tail1", 0.40, 0.80), ("Tail3", "Tail2", 0.80, TAIL_END)]
 for i, (name, parent, s0, s1) in enumerate(SEG):
     p = K.part(name, P0 + D * s0, parent)
+    # ball joints (Rook's review): each segment ENDS in a dome centred on the next pivot (radius 0.97x the tail there),
+    # so whatever way the child turns about that pivot, the dome fills the joint; the child starts at full radius
+    # right at the pivot and its front shrinks away inside the dome. Round section (sv 1) so the dome stays round.
     if i == 0:
         ss = [(0.0, 0.08), (0.10, 0.15), (0.20, 0.21), (0.30, 0.25)]
     else:
-        ss = [(s0 - 0.005, 0.55 * rad(s0)), (s0 + 0.06, rad(s0 + 0.06)), (s0 + 0.16, rad(s0 + 0.16)), (s0 + 0.27, rad(s0 + 0.27))]
+        ss = [(s0 - 0.03, 0.55 * rad(s0)), (s0 + 0.01, 0.96 * rad(s0 + 0.01)), (s0 + 0.12, rad(s0 + 0.12))]
     if s1 >= TAIL_END:
-        ss += [(1.04, rad(1.04)), (1.12, 0.085), (1.18, 0.045), (1.20, 0.02)]
+        # tip: rounded off over several rings into a point-sized cap (no visible end ring)
+        ss += [(1.04, rad(1.04)), (1.10, 0.095), (1.15, 0.06), (1.18, 0.03), (1.195, 0.01)]
     else:
-        ss += [(s1, rad(s1)), (s1 + 0.10, 0.6 * rad(s1))]
-    rs = lathe2(K, p, [(P0 + D * s, D, r, 1.0, 0.92) for s, r in ss], N_TAIL, "Fur")
+        if i == 1: ss += [(s0 + 0.24, rad(s0 + 0.24))]
+        r0 = 0.97 * rad(s1)
+        ss += [(s1 + r0 * math.sin(math.radians(a)), r0 * math.cos(math.radians(a))) for a in (0, 35, 62, 82)]
+    rs = lathe2(K, p, [(P0 + D * s, D, r, 1.0, 1.0) for s, r in ss], N_TAIL, "Fur")
     p.sink = rs[0]
 
 ORDER = ["Body1", "Body2", "Head", "EarL", "EarR", "LegFL", "LegFR", "LegBL", "LegBR", "Tail1", "Tail2", "Tail3"]
