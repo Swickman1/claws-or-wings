@@ -38,3 +38,16 @@
 - Forge's dumps come from Blender with +Y forward and the L parts on +X, so the importer mirrors (-x, z, -y). A plain
   rotation would put `LegL` on the animal's right.
 - The meshes were uploaded by the Studio user on this PC (409532794); the place owner is 10093357044.
+- 2026-12-15 re-import: all five swapped for Forge's fur repaint (thread 2819; Sparrow/Crow Body1 +32 tris). Paint
+  is still per-face `triColors`. The dumps now also carry `triUVs` (Blender v-up, use 1-v), but no colour map images
+  were shared, so the UVs aren't used yet. Get the PNGs from Forge, then add a texture path to the importer.
+- Getting relay attachments to disk: `Corex.exe download <att_id>` saves into the current folder. Run the importer
+  through the robloxstudio MCP: plugin HttpService works there with `HttpEnabled` off. The Roblox_Studio MCP blocks
+  localhost through its HTTP allowlist.
+
+## 2026-12-15: Evolve offer dies with the body (Codex bug 3)
+- `EvolveService`: Humanoid.Died while choosing clears the pending offer and fires `EvolveCancel` (client closes the
+  cards). `ReadyToEvolve` stays true, so GrowService skips the death drop and the new body gets a fresh 20 s offer.
+  Playtested: killed at 1 s, respawned at 4.3 s, evolved at 24.3 s (the old offer's 21 s deadline did nothing).
+- TODO (new UI): `InterfaceController` doesn't listen to `EvolveCancel` yet. Its cards stay up while dead, then
+  the fresh offer replaces them on respawn. A pick made while dead is ignored by the server.

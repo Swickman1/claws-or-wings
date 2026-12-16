@@ -71,6 +71,12 @@ function EvolveController.Start()
 			closed()
 		end
 	end)
+	Net.Get("EvolveCancel"):Connect(function()
+		if offer then -- died while choosing: the cards go without a pick
+			view:Close()
+			closed()
+		end
+	end)
 	Net.Get("EvolveReady"):Fire({})
 end
 

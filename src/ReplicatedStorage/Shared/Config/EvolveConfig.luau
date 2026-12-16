@@ -17,6 +17,7 @@ return {
 		"EvolveChoose", -- client -> server { Id = id }
 		"EvolveDone", -- server -> client { From = id, To = id }
 		"EvolveReady", -- client -> server {}: resend my open offer (the screen loaded after it was sent)
+		"EvolveCancel", -- server -> client {}: the open offer is void (died while choosing), close the cards
 	},
 
 	ChoiceSeconds = 20, -- at zero the LEFT card is taken
