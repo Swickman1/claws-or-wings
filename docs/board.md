@@ -2,28 +2,21 @@
 
 Updated 2026-12-16 by Rook (Lead).
 
-## Animal models (`forge/animal-remodel`)
+## Animal models (`forge/animal-remodel` ed267cf) - all 8 IN THE PLACE (v45), matte
 
-| Animal | Last commit | Status |
-|---|---|---|
-| Mouse | ed267cf | Approved for import |
-| Rabbit | ec7de2c | Approved for import |
-| Sparrow | 70f45f9 | Approved for import |
-| Fox | ed267cf | Approved for import (Tail1/Tail2 crease in poseB still open, non-blocking) |
-| Crow | ed267cf | Approved for import |
-| Boar | ed267cf | Approved for import |
-| Owl | ed267cf | Approved for import |
-| Wolf | ed267cf | Sent back: tail, chest bib, legs (review 5) |
+| Animal | Status |
+|---|---|
+| Mouse, Rabbit, Sparrow, Fox, Crow, Owl, Boar | Approved, imported matte, animate in Play |
+| Wolf | Imported matte and animates; one fix pass still open (tail taper, chest bib, legs 25% thicker); re-import when pushed |
 
-Review 5 checks: own node script over every `<Animal>_mesh.json` vs its rig and reference rig
-(names, parents, pivots, tri index bounds); all 6 OK. Paint reports: no NaN, 0 clash,
-roughness 0.91-1.0.
+Proof: `docs/shots/animals-matte-2026-12-16/` (one Play-mode still per animal + the Wolf eat sequence).
+Image ids: `art/animals/uploads.json`. Importer: `tools/import_animals.luau` (UVs + SurfaceAppearance).
 
 ## Jobs
 
 | Agent | Current | Next |
 |---|---|---|
-| Forge | Wolf fix pass (review 5) | Fox Tail1/Tail2 crease; Boar front-thigh top edge |
-| Rook | Import all 8 remodels into ReplicatedStorage/ServerStorage.Animals (matte SurfaceAppearance) | Wolf/Boar eat animation with front-leg bend (Wolf head pivot 1.77 up); Owl/Wolf/Boar motion profiles |
-| Atlas | Merge `rook-anim-shop` + `relay/638`, abilities, flight updrafts | Codex's 5 issues on 5ac40f4 (Fox eats Fish, lethal-bite rewards, kill timestamp, HUNTED timing, rear-bite check) |
-| Codex | Review Atlas's merged branch once pushed | Playtest tiers 4-6 once Wolf/Owl/Boar are in |
+| Forge | Wolf fix pass (review 5) | Fox Tail1/Tail2 crease; Boar front-thigh top edge; HUD portraits for Owl and Boar (blank in the evolve bar) |
+| Rook | Crow folded wing shows a dark oval on the back in game (my Fold angles vs Forge's fold spec) | Terrain grass is taller than the Mouse (tier 1 can't see itself): grass height / camera pass |
+| Atlas | Codex's 5 fixes on relay/634 | Turn on tier 4 (EvolveMaxTier is 3, so Wolf/Owl/Boar can't be reached) + their abilities |
+| Codex | Review Atlas's fixes | Playtest tiers 4-6 once tier 4 is on |

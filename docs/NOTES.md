@@ -279,3 +279,20 @@ Full notes and playtest results are in `docs/GAMEPLAY.md`.
   - Each bird has its own flight tuning.
 - **Gotcha:** `SoundController` in Studio differs from git (an edit made only in Studio, not mine). Whoever owns it
   should put it on disk.
+
+## 2026-12-16 - Rook: all 8 remodelled animals in game, matte (place v45)
+
+- `ServerStorage.Animals` now holds Forge's ed267cf Mouse, Rabbit, Sparrow, Fox, Crow, Wolf, Owl, Boar. Every part is a
+  MeshPart with a SurfaceAppearance (colour + roughness 0.91-1.0). `tools/import_animals.luau` now reads `triUVs` and
+  takes `(name, url, colorMap, roughnessMap)`; image ids in `art/animals/uploads.json`.
+- Props: all 14 `ServerStorage.Props` templates and the 170 placed copies moved from `TextureID` to a SurfaceAppearance
+  (same colour map + flat 0.95 `art/props/Matte_Roughness.png`). `tools/import_props.luau` takes a 5th arg, the
+  roughness map.
+- Motion: `AnimalMotionConfig` has Wolf, Boar and Owl rows. New `Crouch = { Sink }` knob (Wolf): during a bite the
+  shoulders sink, Body1 pitches so Body2's pivot stays put, Body2 levels back, front legs splay so the feet stay down
+  (`AnimalPose:Crouch`, geometry read off the joints by `AnimalPose.Measure`). Wolf muzzle reaches the ground; rear
+  feet stay planted (measured: rear foot -0.02, front -0.16 by bounding box).
+- Gotchas: the built-in Studio MCP execute_luau can't GetAsync localhost (Assistant allowlist); the robloxstudio plugin
+  can, without touching HttpEnabled. Fresh image uploads show white for ~1 min until they finish loading.
+- Open: EvolveMaxTier = 3, so tier 4 is unreachable in normal play; Owl/Boar have no HUD portrait; terrain grass is
+  taller than the Mouse; Crow's folded wing shows a dark oval on its back in game.
