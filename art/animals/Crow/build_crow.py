@@ -34,16 +34,17 @@ def interp(keys, x):
 
 BZ = 0.55
 
-# ---- body: deep breast, flat back, one closed shell (parent of everything)
+# ---- body: deep breast, high rounded back and full flanks so the folded wing sits wholly inside it (no specks);
+#      the folded-wing wedge on the flank is painted (paint_crow.py), one closed shell (parent of everything)
 p = K.part("Body1", tuple(V(0, 0, BZ)), None)
 lathe2(K, p, [(V(0, y, z), Y, r * S, su, sv) for y, r, z, su, sv in smooth_profile(
-    [(-0.58, 0.03, 0.585, 0.85, 0.85), (-0.54, 0.09, 0.582, 0.86, 0.95), (-0.47, 0.155, 0.578, 0.92, 1.06),
-     (-0.38, 0.22, 0.566, 0.96, 1.10),
-     (-0.22, 0.27, 0.548, 0.955, 1.09), (-0.02, 0.297, 0.540, 0.92, 1.08), (0.16, 0.285, 0.545, 0.88, 1.07),
+    [(-0.58, 0.03, 0.585, 0.85, 0.85), (-0.54, 0.09, 0.582, 0.86, 0.95), (-0.47, 0.155, 0.588, 0.97, 1.14),
+     (-0.38, 0.22, 0.596, 1.03, 1.41),
+     (-0.22, 0.27, 0.578, 1.02, 1.39), (-0.02, 0.297, 0.562, 0.95, 1.24), (0.16, 0.285, 0.565, 0.89, 1.22),
      (0.29, 0.23, 0.57, 0.86, 1.02), (0.37, 0.14, 0.60, 0.88, 0.96), (0.42, 0.05, 0.62, 0.90, 0.90),
      (0.435, 0.012, 0.625, 0.9, 0.9)], 2)], 18, "Black")
 
-# ---- head: flat crown, full cheeks, heavy beak, eyes
+# ---- head: flat crown, full cheeks, heavy beak, eye beads 0.06 studs radius (read at player distance)
 p = K.part("Head", tuple(V(0, 0.28, 0.70)), "Body1")
 rs = lathe2(K, p, [(V(0, y, z), Y, r * S, su, sv) for y, r, z, su, sv in smooth_profile(
     [(0.24, 0.075, 0.66, 1.0, 1.0), (0.29, 0.13, 0.705, 0.96, 1.0), (0.35, 0.165, 0.75, 0.93, 1.0),
@@ -59,7 +60,7 @@ for sx in (1, -1):
     ax = Vector((sx, 0.12, 0.0)).normalized()
     c = V(sx * 0.125, 0.45, 0.80)
     lathe2(K, p, [(c + ax * dx * S, ax, r * S, 1.0, 1.0) for dx, r in
-                  [(-0.03, 0.026), (0.0, 0.033), (0.016, 0.024), (0.027, 0.005)]], 8, "Eye")
+                  [(-0.035, 0.030), (0.0, 0.040), (0.018, 0.032), (0.030, 0.014), (0.034, 0.005)]], 10, "Eye")
 
 # ---- tail (rule 3: 0.19-0.30 thickness ratio, not a flat flap): thick, long, rounded wedge (wider then closing to a rounded point); root sunk in the body
 p = K.part("Tail1", tuple(V(0, -0.40, BZ)), "Body1")
@@ -174,18 +175,30 @@ def same_rig(k):
         ": " + ", ".join(bad) if bad else "")
 
 
-def fold_detail(k):
+def fold_back(k, need=0.03):
+    """Rook (Crow review 2): folded, every wing point whose nearest body surface faces up (normal z > 0.35, the back)
+    sits at least `need` studs INSIDE the body (no specks); lower-flank points are counted and logged (all inside on the current build)."""
+    worst_back, flank_out, flank_max, n_back, shallow, proud = 9.0, 0, 0.0, 0, [], []
     k._apply(ORDER, FOLD)
-    bvh = k._bvh(k.obj["Body1"]); out = []
-    for w in ["WingL1", "WingL2", "WingL3"]:
-        worst, at = 0.0, None
+    bvh = k._bvh(k.obj["Body1"])
+    for w in ("WingL1", "WingL2", "WingL3", "WingR1", "WingR2", "WingR3"):
         for q in k.world_verts(w):
-            if not k._inside(bvh, q):
-                d = (bvh.find_nearest(q)[0] - q).length
-                if d > worst: worst, at = d, q
-        out.append("%s %.3f at %s" % (w, worst, tuple(round(c, 2) for c in at) if at else None))
+            loc, nrm, _i, dist = bvh.find_nearest(q)
+            depth = dist if k._inside(bvh, q) else -dist
+            if nrm.z > 0.35:
+                n_back += 1
+                if depth < 0.03: shallow.append((w, round(depth, 3), tuple(round(c, 2) for c in q)))
+                worst_back = min(worst_back, depth)
+            elif depth < 0:
+                flank_out += 1; flank_max = max(flank_max, -depth)
+                proud.append((w, round(-depth, 3), tuple(round(c, 2) for c in q)))
     k._apply(ORDER, {})
-    return True, "; ".join(out)
+    if proud:
+        k.log("    proud flank points (%d): %s" % (len(proud), sorted(proud, key=lambda t: -t[1])[:8]))
+    if shallow:
+        k.log("    shallow back points (%d): %s" % (len(shallow), sorted(shallow, key=lambda t: t[1])[:12]))
+    return worst_back >= need, ("back: %d wing points, shallowest %.3f studs inside (need >= %.2f); flank: %d points "
+                                "outside, max %.3f studs" % (n_back, worst_back, need, flank_out, flank_max))
 
 
 VIEWS = {"front": ((0, 8.0, 1.0), (0, 0, 1.0), 4.6),
@@ -196,5 +209,5 @@ CLOSEUPS = [("fold_closeup_hinge.png", "fold", (1.95, 1.65, 1.8), (0.22, 0.0, 0.
             ("upstroke_closeup_wingjoints.png", "upstroke", (2.1, 2.4, 2.4), (0.9, 0.0, 1.2)),
             ("rest_closeup_wingtip.png", "rest", (2.2, -1.0, 3.0), (1.75, -0.1, 1.0))]
 K.finish(ORDER, POSES, VIEWS, CLOSEUPS, ref_block_at=(-3.2, 1.5, 0.5),
-         checks=[("same rig", same_rig), ("fold detail", fold_detail),
+         checks=[("same rig", same_rig), ("fold back depth", fold_back),
                  ("fold spec", lambda k: k.fold_check(ORDER, FOLD, ["WingL1", "WingL2", "WingL3", "WingR1", "WingR2", "WingR3"]))])

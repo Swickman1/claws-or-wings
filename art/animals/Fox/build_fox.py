@@ -9,7 +9,7 @@ import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "kit"))
 from creaturekit import Creature, Y, X, DOWN
-from remodelkit import lathe2, smooth_profile, paw
+from remodelkit import lathe2, smooth_profile, paw, limb_root
 from mathutils import Vector
 
 class SmoothCreature(Creature):
@@ -84,9 +84,8 @@ K.mirror("LegFL", "LegFR", parent="Body1")
 # ---- hind legs: full thigh past the hips, hock angled back, rounded paw
 p = K.part("LegBL", (0.18, -0.60, 0.84), "Body2")
 d1, d2, d3 = Vector((0.15, 0.2, -1)).normalized(), Vector((0, -0.1, -1)).normalized(), Vector((0, -0.3, -1)).normalized()
-rs = lathe2(K, p, [(Vector((0.15, -0.62, 1.00)), d1, 0.06, 1.0, 1.0), (Vector((0.165, -0.615, 0.92)), d1, 0.10, 0.9, 1.05), (Vector((0.172, -0.61, 0.87)), d1, 0.112, 0.89, 1.07),
-                   (Vector((0.18, -0.605, 0.82)), d1, 0.12, 0.88, 1.08), (Vector((0.195, -0.59, 0.71)), d1, 0.13, 0.86, 1.08),
-                   (Vector((0.21, -0.56, 0.61)), d1, 0.12, 0.88, 1.05), (Vector((0.23, -0.53, 0.50)), d2, 0.10, 0.9, 1.0),
+rs = lathe2(K, p, [*limb_root(Vector((0.20, -0.59, 0.70)), d1, 0.12, flare=1.40, inside=0.20, su=0.88, sv=1.06),
+                   (Vector((0.23, -0.53, 0.50)), d2, 0.10, 0.9, 1.0),
                    (Vector((0.22, -0.58, 0.36)), d3, 0.07, 1.0, 1.0), (Vector((0.22, -0.63, 0.22)), d3, 0.058, 1.0, 1.0),
                    (Vector((0.22, -0.65, 0.10)), d3, 0.052, 1.0, 1.0), (Vector((0.22, -0.66, 0.06)), d3, 0.05, 1.0, 1.0)], N_LEG, "Fur")
 paw(K, p, Vector((0.22, -0.62, 0.045)), 0.21, 0.12, 0.085, "Dark")

@@ -4,14 +4,14 @@
   "axes": "+Y forward, +X = the animal's left, +Z up, origin on the ground under the body",
   "restBoundsMeasured": {
     "min": [
-      -0.344,
+      -0.351,
       -2.22,
       0.0
     ],
     "max": [
-      0.344,
+      0.351,
       1.027,
-      0.96
+      0.956
     ]
   },
   "posesTested": {
@@ -130,7 +130,7 @@
         0.25,
         0.42
       ],
-      "quads": 250
+      "quads": 254
     },
     {
       "name": "Body2",
@@ -140,7 +140,7 @@
         -0.05,
         0.42
       ],
-      "quads": 286
+      "quads": 302
     },
     {
       "name": "Head",
@@ -150,7 +150,7 @@
         0.55,
         0.5
       ],
-      "quads": 926
+      "quads": 764
     },
     {
       "name": "LegFL",
@@ -160,7 +160,7 @@
         0.37,
         0.3
       ],
-      "quads": 110
+      "quads": 156
     },
     {
       "name": "LegFR",
@@ -170,7 +170,7 @@
         0.37,
         0.3
       ],
-      "quads": 110
+      "quads": 156
     },
     {
       "name": "LegBL",
@@ -180,7 +180,7 @@
         -0.3,
         0.3
       ],
-      "quads": 130
+      "quads": 144
     },
     {
       "name": "LegBR",
@@ -190,7 +190,7 @@
         -0.3,
         0.3
       ],
-      "quads": 130
+      "quads": 144
     },
     {
       "name": "Tail1",

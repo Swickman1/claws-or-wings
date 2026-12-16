@@ -19,7 +19,7 @@ import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "kit"))
 from creaturekit import Creature, Y, DOWN
-from remodelkit import lathe2, smooth_profile
+from remodelkit import lathe2, smooth_profile, limb_root
 from mathutils import Vector
 
 class SmoothCreature(Creature):
@@ -37,7 +37,7 @@ class SmoothCreature(Creature):
 K = SmoothCreature("Mouse", HERE, tri_budget=4600, colours={
     "Fur": (0.42, 0.36, 0.32, 1), "Pink": (0.86, 0.58, 0.58, 1), "Ear": (0.86, 0.55, 0.56, 1),
     "Tail": (0.78, 0.58, 0.56, 1), "Eye": (0.03, 0.03, 0.04, 1), "Whisk": (0.85, 0.84, 0.82, 1)})
-N_BODY, N_HEAD, N_LEG, N_TAIL = 18, 18, 10, 8
+N_BODY, N_HEAD, N_LEG, N_TAIL = 16, 16, 12, 8
 DOME = (0.45, 0.75, 0.92, 0.985)          # rule 2: dome ring positions (fraction of the dome depth)
 
 
@@ -50,9 +50,12 @@ def along_y(keys, steps=2):
     return [(Vector((0, y, z)), Y, r, su, sv) for y, r, z, su, sv in smooth_profile(keys, steps)]
 
 
-def ellipsoid(K, p, centre, d, length, width, height, mat, n=8, fat=0.0):
+ELL = (-0.97, -0.85, -0.55, -0.1, 0.35, 0.7, 0.9, 0.985)
+HALF = (-0.9, -0.4, 0.1, 0.5, 0.8, 0.95, 0.99)          # eyes / nose: the back half is buried in the head, so fewer rings
+
+
+def ellipsoid(K, p, centre, d, length, width, height, mat, n=8, fat=0.0, ts=ELL):
     """rule 2 paw / nose / eye: an ellipsoid along d with domed ends (no flat cap); fat > 0 makes the front fuller"""
-    ts = (-0.97, -0.85, -0.55, -0.1, 0.35, 0.7, 0.9, 0.985)
     rings = [(centre + d * (t * length / 2), d, max(width / 2 * math.sqrt(1 - t * t) * (1 + fat * t), 0.0045), 1.0, height / width)
              for t in ts]
     return lathe2(K, p, rings, n, mat)
@@ -84,13 +87,14 @@ def taper(y, f, scale=1.0):
 p = K.part("Body1", (0, 0.25, 0.42), None)
 # Body1's back taper is very gentle where Body2 (99%) crosses it (~y -0.09: slope ~7 degrees), so the hand-over line
 # has matching radius AND near-matching normals; the steep part of the taper is hidden inside Body2.
-lathe2(K, p, [taper(-0.235, 0.55), taper(-0.20, 0.80), taper(-0.16, 0.94), taper(-0.12, 0.98), taper(-0.08, 0.995)]
-       + [master(y) for y in (-0.04, 0.04, 0.14, 0.24, 0.34, 0.42, 0.49, 0.54, 0.57)], N_BODY, "Fur")
+# rings every 0.05 studs along the visible length (Rook: no shading bands); front end beyond y 0.45 is inside the head
+lathe2(K, p, [taper(-0.22, 0.60), taper(-0.18, 0.85), taper(-0.13, 0.96), taper(-0.085, 0.993)]
+       + [master(y) for y in (-0.04, 0.01, 0.06, 0.11, 0.16, 0.21, 0.26, 0.31, 0.36, 0.41, 0.48, 0.57)], N_BODY, "Fur")
 p = K.part("Body2", (0, -0.05, 0.42), "Body1")
 c0, d0, r0, su0, sv0 = master(-0.62, 0.99)
 rs = lathe2(K, p, list(reversed(dome(c0, d0, r0, su0, sv0, 0.075, sign=-1)))                  # round rump
-            + [master(y, 0.99) for y in (-0.62, -0.56, -0.48, -0.38, -0.26, -0.14, -0.04, 0.04)]
-            + [taper(0.09, 0.97, 0.99), taper(0.14, 0.90, 0.99), taper(0.19, 0.72, 0.99), taper(0.23, 0.45, 0.99)], N_BODY, "Fur")
+            + [master(y, 0.99) for y in (-0.62, -0.57, -0.52, -0.47, -0.42, -0.37, -0.32, -0.27, -0.22, -0.17, -0.12, -0.07, 0.04)]
+            + [taper(0.10, 0.90, 0.99), taper(0.18, 0.50, 0.99)], N_BODY, "Fur")
 p.sink = rs[-1]
 
 # ---- head: tear-drop, round cranium, pointed muzzle, pink nose, big eyes, round cupped ears, whiskers
@@ -100,21 +104,21 @@ rs = lathe2(K, p, along_y([(0.36, 0.10, 0.46, 1.0, 1.0), (0.44, 0.19, 0.50, 1.0,
                            (0.93, 0.08, 0.44, 0.90, 0.88), (0.975, 0.045, 0.428, 0.90, 0.85)]), N_HEAD, "Fur")
 p.sink = rs[0]
 NOSE = Vector((0, 0.985, 0.425))
-ellipsoid(K, p, NOSE, Y, 0.085, 0.085, 0.07, "Pink")
+ellipsoid(K, p, NOSE, Y, 0.085, 0.085, 0.07, "Pink", ts=HALF)
 EYE_C = (0.168, 0.73, 0.565)
 EAR_C = (0.165, 0.60, 0.78)
 EAR_N = (0.45, 0.85, 0.12)
 EAR_R, RIM = 0.15, 0.022
 for sx in (1, -1):
     ax = Vector((sx, 0.35, 0.10)).normalized()
-    ellipsoid(K, p, Vector((sx * EYE_C[0], EYE_C[1], EYE_C[2])), ax, 0.10, 0.10, 0.09, "Eye", n=10)
-    # ear (rule 3): back dome -> rolled rim (7 rings, 30 degree steps) -> dished front, 0.044 thick at the rim
+    ellipsoid(K, p, Vector((sx * EYE_C[0], EYE_C[1], EYE_C[2])), ax, 0.10, 0.10, 0.09, "Eye", n=10, ts=HALF)
+    # ear (rule 3): back dome -> rolled rim (5 rings, 45 degree steps, smooth shaded) -> dished front, 0.044 thick at the rim
     n = Vector((sx * EAR_N[0], EAR_N[1], EAR_N[2])).normalized()
     c = Vector((sx * EAR_C[0], EAR_C[1], EAR_C[2]))
     ring = [(-0.026, 0.035), (-0.028, 0.09)]
-    ring += [(RIM * math.sin(math.radians(a)) - 0.004, EAR_R + RIM * math.cos(math.radians(a))) for a in range(-90, 91, 30)]
+    ring += [(RIM * math.sin(math.radians(a)) - 0.004, EAR_R + RIM * math.cos(math.radians(a))) for a in range(-90, 91, 45)]
     ring += [(0.012, 0.125), (0.0, 0.085), (-0.010, 0.04)]
-    lathe2(K, p, [(c + n * t, n, r, 1.0, 1.06) for t, r in ring], 16, "Ear")
+    lathe2(K, p, [(c + n * t, n, r, 1.0, 1.06) for t, r in ring], 14, "Ear")
     # whiskers: three thin tapering strands fanning out from the muzzle pad
     for k, (dz, dy) in enumerate([(0.10, 0.10), (0.0, 0.0), (-0.10, -0.06)]):
         root = Vector((sx * 0.05, 0.90, 0.447 + 0.012 * (1 - k)))
@@ -122,24 +126,31 @@ for sx in (1, -1):
         lathe2(K, p, [(root - d * 0.02, d, 0.0055, 1, 1), (root + d * 0.14, d, 0.0048, 1, 1), (root + d * 0.30, d, 0.0041, 1, 1)],
                4, "Whisk")
 
-# ---- front legs: slim, pink hand paws (rule 4: top ring deep in the chest)
+def exit_point(x, y, scale=1.0):
+    """where a vertical line at (x, y) leaves the underside of the master torso at rest"""
+    c, d, r, su, sv = master(y, scale)
+    hw, hh = r * su, r * sv
+    return Vector((x, y, c.z - hh * math.sqrt(max(0.0, 1 - (x / hw) ** 2))))
+
+
+# ---- legs (Rook's Mouse review): 12 sides, smooth shaded; each top is kit.limb_root, which starts 0.16 deep inside the
+#      body (sealed sink ring), swells just under the surface and eases out to the leg radius, so the leg FILLETS into
+#      the body instead of meeting it with a cut. Feet are domed pads with height (not discs); hind feet are longer.
 p = K.part("LegFL", (0.13, 0.37, 0.30), "Body1")
-x, y = 0.13, 0.37
-rs = lathe2(K, p, [(Vector((x, y, z)), DOWN, r, su, sv) for z, r, su, sv in
-                   [(0.38, 0.052, 1.0, 1.0), (0.31, 0.066, 0.92, 1.1), (0.22, 0.058, 0.95, 1.05), (0.12, 0.044, 1.0, 1.0),
-                    (0.05, 0.037, 1.0, 1.0)]], N_LEG, "Fur")
-ellipsoid(K, p, Vector((x, y + 0.035, 0.027)), Y, 0.15, 0.10, 0.054, "Pink", fat=0.12)
+e = exit_point(0.13, 0.37)
+rs = lathe2(K, p, limb_root(e, DOWN, 0.045) + [(Vector((0.13, 0.37, z)), DOWN, r, 1, 1) for z, r in
+                                                [(0.12, 0.042), (0.085, 0.039), (0.055, 0.037)]], N_LEG, "Fur")
+ellipsoid(K, p, Vector((0.13, 0.395, 0.034)), Y, 0.14, 0.095, 0.068, "Pink", fat=0.12)
 p.sink = rs[0]
 K.mirror("LegFL", "LegFR", parent="Body1")
 
-# ---- hind legs: haunch bulging from the hip, slim shin, long flat hind foot
 p = K.part("LegBL", (0.17, -0.30, 0.30), "Body2")
-d1, d2 = Vector((0.1, 0.15, -1)).normalized(), Vector((0, 0.2, -1)).normalized()
-rs = lathe2(K, p, [(Vector((0.17, -0.31, 0.41)), d1, 0.08, 1.0, 1.0), (Vector((0.185, -0.31, 0.35)), d1, 0.12, 0.75, 1.05),
-                   (Vector((0.195, -0.30, 0.28)), d1, 0.13, 0.74, 1.05), (Vector((0.20, -0.29, 0.20)), d1, 0.095, 0.8, 1.0),
-                   (Vector((0.20, -0.275, 0.13)), d2, 0.058, 1.0, 1.0), (Vector((0.20, -0.265, 0.08)), d2, 0.044, 1.0, 1.0),
-                   (Vector((0.20, -0.26, 0.05)), d2, 0.04, 1.0, 1.0)], N_LEG, "Fur")
-ellipsoid(K, p, Vector((0.20, -0.19, 0.027)), Y, 0.26, 0.105, 0.054, "Pink", fat=0.15)
+e = exit_point(0.24, -0.31, 0.99)
+a = Vector((-0.05, 0.12, -1)).normalized()
+root = limb_root(e, a, 0.06, flare=1.7)                     # wide flare = the mouse's haunch
+low = e + a * ((e.z - 0.06) / -a.z)
+rs = lathe2(K, p, root + [(e + (low - e) * 0.55, a, 0.050, 1, 1), (low, a, 0.042, 1, 1)], N_LEG, "Fur")
+ellipsoid(K, p, Vector((low.x, low.y + 0.07, 0.034)), Y, 0.28, 0.095, 0.068, "Pink", fat=0.15)
 p.sink = rs[0]
 K.mirror("LegBL", "LegBR", parent="Body2")
 

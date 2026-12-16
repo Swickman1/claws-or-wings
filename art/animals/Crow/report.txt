@@ -1,5 +1,5 @@
 Body1   quads  376  tris 0  ngons 0  boundary 0  non-manifold 0  OK
-Head    quads  380  tris 0  ngons 0  boundary 0  non-manifold 0  OK
+Head    quads  416  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 Tail1   quads  108  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 LegL    quads  180  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 LegR    quads  180  tris 0  ngons 0  boundary 0  non-manifold 0  OK
@@ -9,7 +9,7 @@ WingL3  quads  218  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 WingR1  quads  118  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 WingR2  quads  128  tris 0  ngons 0  boundary 0  non-manifold 0  OK
 WingR3  quads  218  tris 0  ngons 0  boundary 0  non-manifold 0  OK
-TOTAL quads 2152 = 4304 tris (budget 4600) OK
+TOTAL quads 2188 = 4376 tris (budget 4600) OK
 mirror LegL/LegR: max vertex error 0.0e+00, pivot error 0.0e+00 OK
 mirror WingL1/WingR1: max vertex error 0.0e+00, pivot error 0.0e+00 OK
 mirror WingL2/WingR2: max vertex error 0.0e+00, pivot error 0.0e+00 OK
@@ -22,7 +22,8 @@ pose foldPeck joints sealed: OK, every child root ring inside its parent
 pose upstroke joints sealed: OK, every child root ring inside its parent
 pose downstroke joints sealed: OK, every child root ring inside its parent
 check same rig: OK same names/parents/pivots/poses as models/Crow/crow_rig.json
-check fold detail: OK WingL1 0.018 at (0.08, -0.11, 1.3); WingL2 0.029 at (0.32, -0.41, 0.56); WingL3 0.022 at (0.18, 0.14, 1.26)
-check fold spec: OK max 0.029 studs outside the body (limit 0.10), wing min y -0.62 vs tail tip -1.52, 8% of wing points outside the body
-measured rest bounds: width 4.11, length 2.75 (y -1.524..1.222), height 1.40 (z 0.015..1.419)
+    proud flank points (1): [('WingL2', 0.0, (0.32, -0.41, 0.56))]
+check fold back depth: OK back: 417 wing points, shallowest 0.047 studs inside (need >= 0.03); flank: 1 points outside, max 0.000 studs
+check fold spec: OK max 0.000 studs outside the body (limit 0.10), wing min y -0.62 vs tail tip -1.52, 0% of wing points outside the body
+measured rest bounds: width 4.11, length 2.75 (y -1.524..1.222), height 1.41 (z 0.015..1.421)
 EXPORTED Crow.fbx

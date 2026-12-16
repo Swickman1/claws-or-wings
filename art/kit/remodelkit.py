@@ -43,6 +43,20 @@ def smooth_profile(keys, steps=3):
     return out
 
 
+def limb_root(exit_pt, axis, r, flare=1.45, inside=0.16, su=1.0, sv=1.0):
+    """shared leg-top (Rook review 4): rings for a limb that FILLETS into the body instead of sitting on it as a plate.
+    exit_pt = where the limb axis leaves the body surface at rest; axis points down the limb; r = limb radius below.
+    Starts `inside` studs deep and small (sealed sink ring), swells to flare*r just inside the surface, then eases back
+    to r over ~1.2r outside, so the outline meets the body at a shallow angle. Use with smooth shading.
+    Returns [(centre, axis, r, su, sv)] to put in front of the rest of the limb's rings."""
+    a = axis.normalized()
+    return [(exit_pt - a * inside, a, 0.55 * r, su, sv),
+            (exit_pt - a * (0.55 * inside), a, 1.05 * flare * r, su, sv),
+            (exit_pt - a * (0.15 * inside), a, flare * r, su, sv),
+            (exit_pt + a * (0.6 * r), a, 1.15 * r, su, sv),
+            (exit_pt + a * (1.3 * r), a, r, su, sv)]
+
+
 def paw(K, p, centre, length, width, height, mat, n=10):
     """rounded oval paw, long axis +Y, flat-ish sole a hair below centre.z - height/2"""
     Y = Vector((0, 1, 0))

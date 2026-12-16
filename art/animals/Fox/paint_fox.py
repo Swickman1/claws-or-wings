@@ -37,6 +37,10 @@ def marks(x):
     head = x["part"]("Head") & fur
     jaw = np.clip(L.smooth(-0.05, -0.45, nz) + L.smooth(1.32, 1.24, P[:, 2]) * L.smooth(0.98, 1.12, P[:, 1]), 0, 1)
     col = np.where(head[:, None], col + (WHITE * amp - col) * jaw[:, None], col)
+    # hip: fade the belly white out over the rear of Body2 so the orange thigh meets orange fur (no hard hip line)
+    hip = x["part"]("Body2") & fur
+    fade = L.smooth(-0.30, -0.58, P[:, 1]) * L.smooth(0.15, -0.35, nz) * 0.85
+    col = np.where(hip[:, None], col + (x["fur_col"]("FUR") - col) * fade[:, None], col)
     # dark socks
     legs = (x["part"]("LegFL") | x["part"]("LegFR") | x["part"]("LegBL") | x["part"]("LegBR")) & fur
     col = np.where(legs[:, None], col + (DARK * amp - col) * L.smooth(0.52, 0.32, P[:, 2])[:, None], col)

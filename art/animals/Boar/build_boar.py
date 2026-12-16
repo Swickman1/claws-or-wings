@@ -13,13 +13,24 @@ import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "kit"))
 from creaturekit import Creature, Y, DOWN
-from remodelkit import lathe2, smooth_profile, paw
+from remodelkit import lathe2, smooth_profile, paw, limb_root
 from mathutils import Vector
 
-K = Creature("Boar", HERE, tri_budget=4800, colours={
+class SmoothCreature(Creature):
+    """creaturekit marks every edge > 30 deg sharp (flat-shaded leg tops / joints); a boar's coat has no hard creases,
+    so every edge is shaded smooth (same subclass as models/remodel/Fox/build_fox.py)."""
+    def _build_scene(self, order):
+        super()._build_scene(order)
+        for ob in self.obj.values():
+            a = ob.data.attributes.get("sharp_edge")
+            if a: ob.data.attributes.remove(a)
+            for pl in ob.data.polygons: pl.use_smooth = True
+
+
+K = SmoothCreature("Boar", HERE, tri_budget=4800, colours={
     "Fur": (0.30, 0.24, 0.20, 1), "Crest": (0.16, 0.13, 0.11, 1), "Dark": (0.10, 0.08, 0.07, 1),
     "Snout": (0.62, 0.47, 0.45, 1), "Tusk": (0.88, 0.84, 0.74, 1), "Eye": (0.03, 0.03, 0.04, 1)})
-N_BODY, N_HEAD, N_LEG, N_TAIL = 16, 16, 14, 12   # >=12 sides: <30 deg per facet = smooth shading
+N_BODY, N_HEAD, N_LEG, N_TAIL = 16, 16, 12, 12   # all edges shaded smooth (SmoothCreature)
 
 
 def along_y(keys, steps=2):
@@ -85,7 +96,7 @@ def mane(p, y0, y1, scale=1.0, round_back=False, round_front=False, steps=8):
     if round_front:
         c, _, h, _, _ = rings[-1]
         rings = rings + cap(c, h, 1)
-    lathe2(K, p, rings, 10, "Crest")
+    lathe2(K, p, rings, 8, "Crest")
 
 
 p = K.part("Body1", (0, 0.40, 1.08), None)
@@ -131,35 +142,59 @@ rs = lathe2(K, p, [(p.pivot + ear_dir * t, ear_dir, r, 0.42, 1.0) for t, r in
 p.sink = rs[0]
 K.mirror("EarL", "EarR", parent="Head")
 
-# ---- front legs: thick forearm, short cannon, dark hoof (rules 4+6: top rings 0.5-0.7 deep in the chest, so a 30 deg
-#      swing back opens no notch at the belly)
-p = K.part("LegFL", (0.28, 0.55, 0.62), "Body1")   # under the shoulder mass
-x, y = 0.28, 0.55
-rs = lathe2(K, p, [(Vector((x, y, z)), DOWN, r, su, sv) for z, r, su, sv in
-                   [(1.16, 0.12, 1.0, 1.1), (1.00, 0.16, 0.95, 1.15), (0.84, 0.17, 0.95, 1.15), (0.68, 0.17, 0.95, 1.15), (0.52, 0.14, 0.95, 1.1),
-                    (0.38, 0.105, 1.0, 1.0), (0.26, 0.085, 1.0, 1.0), (0.16, 0.08, 1.0, 1.0), (0.10, 0.08, 1.0, 1.0)]], N_LEG, "Fur")
-paw(K, p, Vector((x, y + 0.03, 0.065)), 0.21, 0.17, 0.13, "Dark")
+def body_exit(rings, x, y):
+    """z where a vertical line at (x, y) leaves the underside of a torso shell (rings along +Y) at rest"""
+    rr = sorted(rings, key=lambda q: q[0].y)
+    for (c0, _, r0, u0, v0), (c1, _, r1, u1, v1) in zip(rr, rr[1:]):
+        if c0.y <= y <= c1.y:
+            t = (y - c0.y) / (c1.y - c0.y)
+            cz, r, su, sv = c0.z + (c1.z - c0.z) * t, r0 + (r1 - r0) * t, u0 + (u1 - u0) * t, v0 + (v1 - v0) * t
+            return cz - r * sv * math.sqrt(max(0.0, 1 - (x / (r * su)) ** 2))
+    raise ValueError(y)
+
+
+# ---- front legs: under the shoulder mass, 15% thicker than v2, filleted into the chest with the kit's limb_root
+#      (rules 4/6/7), a visible knee (bulge + slight forward bend at mid-height), dark hoof
+FX, FY = 0.28, 0.55
+# exit height taken where the flare's OUTER edge meets the belly (the belly curves up toward the sides), so the swell
+# tucks under the coat instead of showing as a rounded cap below it
+f_exit = Vector((FX, FY, body_exit(B1, FX + 0.8 * 1.25 * 0.145 * 0.92, FY)))
+p = K.part("LegFL", (FX, FY, 0.62), "Body1")
+deep = [(Vector((FX, FY, 1.10)), DOWN, 0.12, 1.0, 1.0)]          # rule 6: sink ring 0.48 above the pivot, deep in the chest
+root = limb_root(f_exit, DOWN, 0.145, flare=1.25, inside=0.16, su=0.92, sv=1.05)   # r = 1.15x v2 at the exit
+z0 = root[-1][0].z
+low = [(Vector((FX, FY + 0.01, 0.31)), DOWN, 0.118, 1.0, 1.0),
+       (Vector((FX, FY + 0.035, 0.26)), DOWN, 0.13, 1.0, 1.10),      # knee: bulge, bent a little forward
+       (Vector((FX, FY + 0.025, 0.20)), DOWN, 0.10, 1.0, 1.0),
+       (Vector((FX, FY + 0.01, 0.14)), DOWN, 0.094, 1.0, 1.0), (Vector((FX, FY, 0.10)), DOWN, 0.092, 1.0, 1.0)]
+rs = lathe2(K, p, deep + root + [q for q in low if q[0].z < z0 - 0.02], N_LEG, "Fur")
+paw(K, p, Vector((FX, FY + 0.03, 0.066)), 0.22, 0.18, 0.13, "Dark")
 p.sink = rs[0]
 K.mirror("LegFL", "LegFR", parent="Body1")
 
-# ---- hind legs: big ham, hock, dark hoof (rule 7: top rings inside the rump, the widest ring just at the body surface)
-p = K.part("LegBL", (0.28, -0.90, 0.64), "Body2")   # near the rump end
-d1, d2, d3 = Vector((0.1, 0.1, -1)).normalized(), Vector((0, -0.1, -1)).normalized(), Vector((0, -0.25, -1)).normalized()
-rs = lathe2(K, p, [(Vector((0.22, -0.94, 1.06)), d1, 0.14, 1.0, 1.0), (Vector((0.24, -0.93, 0.94)), d1, 0.18, 0.85, 1.1),
-                   (Vector((0.25, -0.92, 0.80)), d1, 0.20, 0.80, 1.1), (Vector((0.27, -0.90, 0.62)), d1, 0.18, 0.84, 1.08),
-                   (Vector((0.28, -0.88, 0.46)), d2, 0.135, 0.9, 1.0), (Vector((0.28, -0.92, 0.33)), d3, 0.095, 1.0, 1.0),
-                   (Vector((0.28, -0.95, 0.21)), d3, 0.082, 1.0, 1.0), (Vector((0.28, -0.97, 0.12)), d3, 0.078, 1.0, 1.0)], N_LEG, "Fur")
-paw(K, p, Vector((0.28, -0.94, 0.065)), 0.21, 0.17, 0.13, "Dark")
+# ---- hind legs: near the rump end; the ham fillets into the rump (limb_root, narrowed across x so it hugs the body
+#      instead of sitting on it as a plate, rule 7); hock bent back; dark hoof
+HX, HY = 0.25, -0.92
+h_exit = Vector((HX, HY, body_exit(B2, HX + 0.8 * 1.2 * 0.16 * 0.85, HY)))
+p = K.part("LegBL", (0.28, -0.90, 0.64), "Body2")
+dh = Vector((0.06, 0.04, -1)).normalized()
+deep = [(Vector((0.23, -0.93, 1.02)), dh, 0.13, 0.85, 1.0)]
+root = limb_root(h_exit, dh, 0.16, flare=1.2, inside=0.18, su=0.85, sv=1.10)
+z0 = root[-1][0].z
+d3 = Vector((0, -0.25, -1)).normalized()
+low = [(Vector((0.28, -0.88, 0.33)), d3, 0.13, 1.0, 1.05), (Vector((0.28, -0.92, 0.23)), d3, 0.106, 1.0, 1.0),
+       (Vector((0.28, -0.95, 0.15)), d3, 0.097, 1.0, 1.0), (Vector((0.28, -0.97, 0.10)), d3, 0.094, 1.0, 1.0)]
+rs = lathe2(K, p, deep + root + [q for q in low if q[0].z < z0 - 0.02], N_LEG, "Fur")
+paw(K, p, Vector((0.28, -0.94, 0.066)), 0.22, 0.18, 0.13, "Dark")
 p.sink = rs[0]
 K.mirror("LegBL", "LegBR", parent="Body2")
 
-# ---- tail: short thin chain with a tuft (rule 1: overlapped, tapered joints; rule 2: domed tip)
-# root deep in the rump (Tail1 is mostly a hidden rod, exits at s~0.80) so the three joints have enough lever to
-# lift the tip in tailUp even though Body2 tips the rump down 12 deg
-P0 = Vector((0, -0.83, 1.10))
-D = Vector((0, -1, -0.42)).normalized()
-R = [(0.0, 0.07), (0.80, 0.07), (0.95, 0.058), (1.10, 0.05), (1.20, 0.065), (1.30, 0.08), (1.38, 0.07)]
-TAIL_END = 1.38
+# ---- tail: short (visible part ~0.26, about 40% of v2), thin, ending in a small round dark tuft (rule 8).
+#      Tail1 is rooted 0.7 inside the rump so the three joints still lift the tip in tailUp (Body2 tips the rump down).
+P0 = Vector((0, -0.72, 1.08))
+D = Vector((0, -1, -0.30)).normalized()
+R = [(0.0, 0.055), (0.84, 0.05), (0.92, 0.042), (1.00, 0.035), (1.12, 0.03)]
+TAIL_END = 1.12
 
 
 def rad(s):
@@ -169,25 +204,27 @@ def rad(s):
     return R[-1][1]
 
 
-SEG = [("Tail1", "Body2", 0.0, 0.85), ("Tail2", "Tail1", 0.85, 1.08), ("Tail3", "Tail2", 1.08, TAIL_END)]
+SEG = [("Tail1", "Body2", 0.0, 0.90), ("Tail2", "Tail1", 0.90, 0.99), ("Tail3", "Tail2", 0.99, TAIL_END)]
 for i, (name, parent, s0, s1) in enumerate(SEG):
     p = K.part(name, P0 + D * s0, parent)
     if i == 0:
-        ss = [(-0.08, 0.45 * rad(0)), (-0.03, rad(0)), (0.05, rad(0.05)), (0.70, rad(0.70))]
+        ss = [(-0.06, 0.45 * rad(0)), (-0.02, rad(0)), (0.05, rad(0.05)), (0.75, rad(0.75))]
     else:
-        # ball joint (same as the fixed Fox tail): starts inside the previous segment's end ball
-        ss = [(s0 - 0.03, 0.55 * rad(s0)), (s0 + 0.01, 0.96 * rad(s0)), (s0 + 0.05, rad(s0 + 0.05))]
-    ss += [(s, rad(s)) for s in (s0 + 0.12, s0 + 0.22) if ss[-1][0] + 0.03 < s < s1 - 0.02]
+        ss = [(s0 - 0.03, 0.55 * rad(s0)), (s0 + 0.01, 0.96 * rad(s0))]
+    ss += [(s, rad(s)) for s in (s0 + 0.045,) if ss[-1][0] + 0.02 < s < s1 - 0.015]
     rings = [(P0 + D * s, D, r, 1.0, 1.0) for s, r in ss]
-    # every segment ends in a round ball (rule 1 + 2): rings at s1 + r0 sin a, r0 cos a; the tip rounds off to r 0.01
-    # rule 5: a joint ball is ~0.85x the child's front radius (0.96 rad(s1)) so the child's wall flows over it
     last = s1 >= TAIL_END
-    r0 = (0.97 if last else 0.85 * 0.96) * rad(s1)
+    r0 = (0.97 if last else 0.85 * 0.96) * rad(s1)          # rule 5: joint ball 0.85x the child's front radius
     angs = (0, 30, 55, 75, 86) if last else (0, 35, 62, 82)
     rings += [(P0 + D * (s1 + r0 * math.sin(math.radians(a))), D, max(r0 * math.cos(math.radians(a)), 0.01), 1.0, 1.0)
               for a in angs]
     rs = lathe2(K, p, rings, N_TAIL, "Fur")
     p.sink = rs[0]
+    if last:
+        # small round dark tuft: an ellipsoid as deep as it is wide, wrapping the tip
+        c, rt = P0 + D * (TAIL_END - 0.015), 0.046
+        lathe2(K, p, [(c + D * (rt * t), D, max(rt * math.sqrt(1 - t * t), 0.008), 1.0, 1.0)
+                      for t in (-0.96, -0.8, -0.45, 0.0, 0.45, 0.8, 0.96)], 10, "Crest")
 
 ORDER = ["Body1", "Body2", "Head", "EarL", "EarR", "LegFL", "LegFR", "LegBL", "LegBR", "Tail1", "Tail2", "Tail3"]
 POSES = {
