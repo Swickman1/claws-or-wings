@@ -4,8 +4,8 @@
 	assets/ui/<Name>.json and can be rebuilt anywhere with tools/ui_import.lua.
 
 	Run from execute_luau in Edit mode (HttpEnabled toggled on, PlaceId guard first):
-	  loadstring(Http:GetAsync("http://127.0.0.1:35218/ui_export.lua?" .. tick()))()({
-	      Port = 35219, Root = game.StarterGui.GameUI, Out = "ui/GameUI.json" })
+	  loadstring(Http:GetAsync("http://127.0.0.1:35642/ui_export.lua?" .. tick()))()({
+	      Port = 35643, Root = game.StarterGui.GameUI, Out = "ui/GameUI.json" })
 
 	Format (one node per instance):
 	  { C = ClassName, N = Name, P = { [prop] = value }, A = { [attr] = value }, T = { tags }, K = { children } }

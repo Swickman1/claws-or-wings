@@ -1,4 +1,4 @@
-# AnimalEvolve
+# ClawsOrWings
 
 Roblox game scaffolded from RobloxKit (the roblox-craft plugin; `KIT.json` records the kit path, commit
 and systems used). Load the **roblox-craft** skill before any work here - it is the workflow and the
@@ -15,7 +15,7 @@ user's own look-and-feel defaults. Add new approvals / rejections to it at sessi
 - `src/` already contains the vendored packages (BridgeNet2, ProfileStore, Cmdr) and the kit systems.
 - Before every push: `node tools/check.js` (lint, require paths, bridges) must pass.
 - Push loop, diff snippet and PlaceId guard: `tools/PUSH.md`. Ports: `tools/kit.json`
-  (serve 35218, sync 35219). PlaceId: 134644699150330.js <placeId>`).
+  (serve 35642, sync 35643). PlaceId: 134644699150330 (0 = not set: `node tools/setplace.js <placeId>`).
 - UI: every screen is built from the GameUI pack (`ReplicatedStorage.UiPack`, installed by the first push;
   `docs/UI_PACK.md`). Cmdr admin = `CmdrConfig.Admins` (your Roblox UserId).
 - Diff before every push on a shared place; push never deletes (remove scripts in Studio AND on disk).

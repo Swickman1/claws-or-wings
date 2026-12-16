@@ -1,7 +1,7 @@
 {
-  "name": "AnimalEvolve",
+  "name": "ClawsOrWings",
   "placeId": 134644699150330,
-  "servePort": 35218,
-  "syncPort": 35219,
+  "servePort": 35642,
+  "syncPort": 35643,
   "adminId": 0
 }
