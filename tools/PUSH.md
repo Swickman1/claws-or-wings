@@ -1,18 +1,18 @@
 # Push / diff / install loop
 
-Ports and place live in `tools/kit.json` (`servePort` 35218, `syncPort` 35219, `placeId` 134644699150330).
+Ports and place live in `tools/kit.json` (`servePort` 35642, `syncPort` 35643, `placeId` 134644699150330).
 `new.js` fills the numbers below; if you see `{{...}}`, read them from kit.json. Set `placeId` in kit.json
 (and below) the first time you connect to the place (`get_place_info`).
 
 ## 0. Start the helper servers (once per session, in the background)
 
 ```
-node tools/serve.js     # tools/ on 127.0.0.1:35218  (push.lua, diff.lua, install.lua)
-node tools/sync.js      # src/   on 127.0.0.1:35219  (GET /list, GET|POST /src/<path>, GET|POST /assets/<path>)
+node tools/serve.js     # tools/ on 127.0.0.1:35642  (push.lua, diff.lua, install.lua)
+node tools/sync.js      # src/   on 127.0.0.1:35643  (GET /list, GET|POST /src/<path>, GET|POST /assets/<path>)
 ```
 
 Kill stale listeners first - a stale server serves OLD files and the push looks like a no-op:
-`Get-NetTCPConnection -LocalPort 35218,35219 | % { Stop-Process -Id $_.OwningProcess }`
+`Get-NetTCPConnection -LocalPort 35642,35643 | % { Stop-Process -Id $_.OwningProcess }`
 
 ## 1. Diff first (always on shared places) - execute_luau, Edit mode
 
@@ -22,8 +22,8 @@ local Http = game:GetService("HttpService")
 local was = Http.HttpEnabled
 Http.HttpEnabled = true
 local ok, log = pcall(function()
-	return loadstring(Http:GetAsync("http://127.0.0.1:35218/diff.lua?" .. tick()))()({
-		Port = 35219,
+	return loadstring(Http:GetAsync("http://127.0.0.1:35642/diff.lua?" .. tick()))()({
+		Port = 35643,
 		Only = nil, -- { "Name", "Folder/Name" } to limit, like push.js args
 		Pull = nil, -- true, or { "<src path>", ... } to write Studio's copy to disk
 	})
@@ -53,7 +53,7 @@ local Http = game:GetService("HttpService")
 local was = Http.HttpEnabled
 Http.HttpEnabled = true
 local ok, log = pcall(function()
-	return loadstring(Http:GetAsync("http://127.0.0.1:35218/push.lua?" .. tick()))()()
+	return loadstring(Http:GetAsync("http://127.0.0.1:35642/push.lua?" .. tick()))()()
 end)
 Http.HttpEnabled = was
 return log

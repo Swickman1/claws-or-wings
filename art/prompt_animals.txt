@@ -1,0 +1,6 @@
+A landscape 1536x1024 sprite sheet: a strict grid of 3 columns x 2 rows, six animal characters for a kids' animal game, one per cell, each centred, filling about 78% of its cell, never touching or overlapping a neighbour, no cell borders or grid lines.
+Row 1: (1) a small grey-brown field mouse, (2) a cream-white rabbit, (3) a brown house sparrow with wings half open.
+Row 2: (4) an orange red fox, (5) a black crow with wings half open, (6) a grey wolf.
+Every animal: full body, three-quarter view facing right, standing alert and confident with a little attitude, big readable head and eyes, strong simple silhouette that reads at 80 pixels.
+Style, the same for all six: chunky stylised low-poly-toy cartoon, bold clean shapes, thick dark navy outline of even weight, flat saturated colours with two-step hard-edged shading and one small white highlight, no fur texture, no gradients, no realism, no glossy rendering.
+Background: ONE flat pure magenta #FF00FF everywhere, no shadows on the ground, no floor, no scenery. No magenta or pink anywhere on the animals (ears and noses are peach or tan, never pink). No text, no numbers, no labels, no watermark.
