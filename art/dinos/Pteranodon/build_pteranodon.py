@@ -79,7 +79,7 @@ BONES = [  # name, head, tail, parent, deform
     ("IK_HandL", KNUCKLE, HAND_TIP, "Root", False),
     ("IK_FootL", ANKLE, TOE, "Root", False),
     ("Pole_ElbowL", V((0.45, -0.30, 1.05)), V((0.45, -0.20, 1.05)), "Spine2", False),
-    ("Aim_FingerL", V((0.62, -0.91, 1.645)), V((0.62, -0.81, 1.645)), "Spine2", False),  # stance: back along the flank, above the hips
+    ("Aim_FingerL", V((0.62, -0.23, 1.90)), V((0.62, -0.13, 1.90)), "Spine2", False),  # stance: up and back along the forearm (tip ~1.5 m up)
     ("Pole_KneeL", V((0.14, 0.60, 0.40)), V((0.14, 0.70, 0.40)), "Hips", False),
 ]
 CONNECTED = {"Spine1", "Spine2", "Neck1", "Neck2", "Neck3", "Head", "Tail2", "WingL2", "WingL3", "WingL4", "LegL2", "FootL"}
@@ -413,7 +413,8 @@ def build_membrane():
     """brachiopatagium: leading edge along the arm + 4th finger, trailing edge from the tip back to the knee/shank"""
     nu, nv = 40, 10
     lead = arc_sample([SHOULDER, ELBOW, WRIST, KNUCKLE, FINGER_MID, TIP], nu)
-    trail_ctrl = [V((0.13, -0.36, 0.60)), V((0.60, -0.30, 0.66)), V((1.25, -0.13, 0.71)), V((2.10, 0.02, 0.735)),
+    trail_ctrl = [V((0.12, -0.22, 0.598)), V((0.60, -0.30, 0.66)),  # root on the thigh above the knee, not the ankle
+                  V((1.25, -0.13, 0.71)), V((2.10, 0.02, 0.735)),
                   V((2.90, 0.08, 0.74)), TIP]
     trail = arc_sample(catmull(trail_ctrl, 60), nu)
     bm = bmesh.new()
@@ -446,6 +447,14 @@ def build_membrane():
     # finger so the outer membrane collapses into a strip instead of standing up as a sail
     lo4, hi4 = bounds[3][1], bounds[3][2]
     stations = []
+    # inner chords on the forearm and the hand: folding swings them along the arm so the inner sheet gathers at the
+    # forearm instead of hanging as a panel through the legs
+    for k, (bi, sfrac, parent) in enumerate(((1, 0.5, "WingL2"), (2, 0.5, "WingL3"))):
+        uk = bounds[bi][1] + sfrac * (bounds[bi][2] - bounds[bi][1])
+        i = min(range(nu + 1), key=lambda i: abs(lead[i][1] - uk))
+        stations.append((uk, f"MemIL{k + 1}"))
+        if not any(b[0] == f"MemIL{k + 1}" for b in BONES):
+            BONES.append((f"MemIL{k + 1}", lead[i][0].copy(), trail[i][0].copy(), parent, True))
     for k, sfrac in enumerate((0.06, 0.32, 0.58, 0.84)):
         uk = lo4 + sfrac * (hi4 - lo4)
         i = min(range(nu + 1), key=lambda i: abs(lead[i][1] - uk))
@@ -475,12 +484,14 @@ def build_membrane():
         lw = {k: w / s for k, w in lw.items()}
         body = v * max(0.0, 1.0 - u / 0.55) ** 1.6  # the trailing root belongs to the leg / hips
         w = {k: x * (1 - body) for k, x in lw.items()}
-        if "WingL4" in w:
-            share = w["WingL4"] * v
-            w["WingL4"] -= share
-            for k, x in station_weights(u).items():
-                w[k] = w.get(k, 0) + share * x
-        for k, x in (("LegL2", 0.55), ("LegL1", 0.30), ("Hips", 0.15)):
+        share = 0.0
+        for b in ("WingL2", "WingL3", "WingL4"):
+            if b in w:
+                share += w[b] * v
+                w[b] -= w[b] * v
+        for k, x in station_weights(u).items():
+            w[k] = w.get(k, 0) + share * x
+        for k, x in (("LegL1", 0.6), ("Hips", 0.4)):
             w[k] = w.get(k, 0) + body * x
         weights.append(w)
     me = bpy.data.meshes.new("MembraneL")
@@ -615,8 +626,8 @@ def crest_mask(co):
 
 
 PAL = {  # linear albedo
-    "back": (0.022, 0.022, 0.025), "flank": (0.070, 0.066, 0.063), "belly": (0.20, 0.19, 0.175),
-    "neck": (0.17, 0.165, 0.155), "limb": (0.032, 0.030, 0.030), "limb_under": (0.065, 0.060, 0.056),
+    "back": (0.030, 0.025, 0.022), "flank": (0.085, 0.072, 0.062), "belly": (0.30, 0.28, 0.25),
+    "neck": (0.20, 0.19, 0.175), "limb": (0.032, 0.030, 0.030), "limb_under": (0.065, 0.060, 0.056),
     "beak": (0.46, 0.37, 0.21), "beak_tip": (0.07, 0.06, 0.05), "culmen": (0.20, 0.15, 0.09),
     "crest_base": (0.42, 0.24, 0.06), "crest": (0.38, 0.045, 0.025), "crest_tip": (0.05, 0.015, 0.012),
     "eye_ring": (0.018, 0.016, 0.016),
@@ -704,23 +715,54 @@ def mat_skin():
     link(m, sw.outputs[0], b.inputs["Sheen Weight"])
     b.inputs["Sheen Roughness"].default_value = 0.45
     b.inputs["Sheen Tint"].default_value = (0.32, 0.30, 0.28, 1)
-    # bump: fibre-scale noise + scale-like cells, both on rest coords
+    # pycnofibre strands: noise stretched along the body (rest Y) reads as short combed fuzz, in colour and bump
+    st = node(m, "ShaderNodeVectorMath", (-1350, -250))
+    st.operation = "MULTIPLY"
+    link(m, rest, st.inputs[0])
+    st.inputs[1].default_value = (420.0, 45.0, 420.0)
     fib = node(m, "ShaderNodeTexNoise", (-1200, -300))
-    fib.inputs["Scale"].default_value = 700.0
-    fib.inputs["Detail"].default_value = 2.0
-    link(m, rest, fib.inputs["Vector"])
-    cel = node(m, "ShaderNodeTexVoronoi", (-1200, -550))
+    fib.inputs["Scale"].default_value = 1.0
+    fib.inputs["Detail"].default_value = 3.0
+    link(m, st.outputs["Vector"], fib.inputs["Vector"])
+    fc = node(m, "ShaderNodeMapRange", (-1000, -100))
+    fc.inputs["To Min"].default_value = 0.8
+    fc.inputs["To Max"].default_value = 1.12
+    link(m, fib.outputs["Fac"], fc.inputs["Value"])
+    mul2 = node(m, "ShaderNodeVectorMath", (-650, 300))
+    mul2.operation = "MULTIPLY"
+    link(m, mul.outputs["Vector"], mul2.inputs[0])
+    link(m, fc.outputs["Result"], mul2.inputs[1])
+    link(m, mul2.outputs["Vector"], b.inputs["Base Color"])
+    # skin folds: soft rings across the body / neck axis, broken up so they read as wrinkles, not stripes
+    wr = node(m, "ShaderNodeTexWave", (-1200, -550))
+    wr.wave_type = "BANDS"
+    wr.bands_direction = "Y"
+    wr.inputs["Scale"].default_value = 22.0
+    wr.inputs["Distortion"].default_value = 6.0
+    wr.inputs["Detail"].default_value = 3.0
+    link(m, rest, wr.inputs["Vector"])
+    cel = node(m, "ShaderNodeTexVoronoi", (-1200, -800))
     cel.inputs["Scale"].default_value = 160.0
     link(m, rest, cel.inputs["Vector"])
-    add = node(m, "ShaderNodeMath", (-950, -400))
-    add.operation = "MULTIPLY_ADD"
-    link(m, cel.outputs["Distance"], add.inputs[0])
-    add.inputs[1].default_value = 0.6
-    link(m, fib.outputs["Fac"], add.inputs[2])
+    h1 = node(m, "ShaderNodeMath", (-950, -400))
+    h1.operation = "MULTIPLY_ADD"
+    link(m, wr.outputs["Fac"], h1.inputs[0])
+    h1.inputs[1].default_value = 0.5
+    link(m, fib.outputs["Fac"], h1.inputs[2])
+    h2 = node(m, "ShaderNodeMath", (-850, -500))
+    h2.operation = "MULTIPLY_ADD"
+    link(m, cel.outputs["Distance"], h2.inputs[0])
+    h2.inputs[1].default_value = 0.3
+    link(m, h1.outputs[0], h2.inputs[2])
     bump = node(m, "ShaderNodeBump", (-700, -400))
-    bump.inputs["Strength"].default_value = 0.22
-    bump.inputs["Distance"].default_value = 0.002
-    link(m, add.outputs[0], bump.inputs["Height"])
+    bump.inputs["Distance"].default_value = 0.003
+    bs = node(m, "ShaderNodeMath", (-850, -700))  # wrinkles and fuzz only where the paint says fuzz: beak and crest stay smooth
+    bs.operation = "MULTIPLY_ADD"
+    link(m, pa.outputs["Alpha"], bs.inputs[0])
+    bs.inputs[1].default_value = 0.33
+    bs.inputs[2].default_value = 0.04
+    link(m, bs.outputs[0], bump.inputs["Strength"])
+    link(m, h2.outputs[0], bump.inputs["Height"])
     link(m, bump.outputs["Normal"], b.inputs["Normal"])
     return m
 
@@ -741,12 +783,12 @@ def mat_membrane():
     # base colour across the chord: dark at the arm, warmer mid-sheet, darker again at the trailing margin
     ramp = node(m, "ShaderNodeValToRGB", (-1100, 400))
     e = ramp.color_ramp.elements
-    e[0].position, e[0].color = 0.0, (0.045, 0.028, 0.024, 1)
-    e[1].position, e[1].color = 1.0, (0.06, 0.032, 0.026, 1)
+    e[0].position, e[0].color = 0.0, (0.06, 0.026, 0.020, 1)
+    e[1].position, e[1].color = 1.0, (0.07, 0.022, 0.018, 1)
     mid = e.new(0.45)
-    mid.color = (0.16, 0.072, 0.045, 1)
+    mid.color = (0.25, 0.060, 0.036, 1)   # the concept's rich red-brown
     mid2 = e.new(0.85)
-    mid2.color = (0.13, 0.060, 0.040, 1)
+    mid2.color = (0.19, 0.045, 0.030, 1)
     link(m, sep.outputs["Y"], ramp.inputs["Fac"])
     # actinofibrils: very fine lines of constant span (u), slightly wavy
     fib = node(m, "ShaderNodeTexWave", (-1100, 100))
@@ -889,6 +931,11 @@ def build_rig():
         c = ob.pose.bones[k("WingL4")].constraints.new("DAMPED_TRACK")
         c.name = "Fold"
         c.target, c.subtarget = ob, k("Aim_FingerL")
+        for m in ("MemIL1", "MemIL2"):  # folded inner sheet: its chords point down the flank at the knee
+            c = ob.pose.bones[k(m)].constraints.new("DAMPED_TRACK")
+            c.name = "Fold"
+            c.target, c.subtarget = ob, k("LegL1")
+            c.head_tail = 1.0
         c = ob.pose.bones[k("LegL2")].constraints.new("IK")
         c.name = "IK"
         c.target, c.subtarget = ob, k("IK_FootL")
@@ -1014,6 +1061,8 @@ def apply_pose(rig, pose, frame=None):
         rig.pose.bones[k("HandL")].constraints["Plant"].influence = pose.infl["Wing"]
         rig.pose.bones[k("LegL2")].constraints["IK"].influence = pose.infl["Leg"]
         rig.pose.bones[k("WingL4")].constraints["Fold"].influence = pose.infl["Finger"]
+        for m in ("MemIL1", "MemIL2"):
+            rig.pose.bones[k(m)].constraints["Fold"].influence = pose.infl["Finger"]
         rig.pose.bones[k("FootL")].constraints["Plant"].influence = pose.infl["Leg"]
     if frame is not None:
         for pb in rig.pose.bones:
@@ -1021,7 +1070,8 @@ def apply_pose(rig, pose, frame=None):
             pb.keyframe_insert("location", frame=frame, group=pb.name)
         for s in "LR":
             k = lambda n: n if s == "L" else mirror_name(n)
-            for bone, con in (("WingL3", "IK"), ("HandL", "Plant"), ("LegL2", "IK"), ("FootL", "Plant"), ("WingL4", "Fold")):
+            for bone, con in (("WingL3", "IK"), ("HandL", "Plant"), ("LegL2", "IK"), ("FootL", "Plant"), ("WingL4", "Fold"),
+                              ("MemIL1", "Fold"), ("MemIL2", "Fold")):
                 rig.pose.bones[k(bone)].constraints[con].keyframe_insert("influence", frame=frame)
 
 
@@ -1396,9 +1446,9 @@ def build_studio(rig):
         return lo
     rigs = bpy.data.objects.new("LightRig", None)
     sc.collection.objects.link(rigs)
-    key = light("Key", "SUN", (0, 0, 10), (42, 0, 125), 3.2, 6.0, (1.0, 0.97, 0.92))
-    fill = light("Fill", "AREA", (6, 5, 3), (70, 0, 130), 700, 6.0, (0.85, 0.9, 1.0))
-    rim = light("Rim", "AREA", (-4, -4, 4), (-60, 0, 45), 900, 3.0, (1.0, 0.95, 0.9))
+    key = light("Key", "SUN", (0, 0, 10), (42, 0, 125), 4.0, 4.0, (1.0, 0.93, 0.82))
+    fill = light("Fill", "AREA", (6, 5, 3), (70, 0, 130), 420, 6.0, (0.80, 0.88, 1.0))
+    rim = light("Rim", "AREA", (-4, -4, 4), (-60, 0, 45), 1500, 3.0, (1.0, 0.92, 0.85))
     for lo in (fill, rim):
         lo.parent = rigs
     world = bpy.data.worlds.new("Studio")
@@ -1407,7 +1457,7 @@ def build_studio(rig):
         world.use_nodes = True
     bg = next(n for n in world.node_tree.nodes if n.type == "BACKGROUND")
     bg.inputs["Color"].default_value = (0.55, 0.57, 0.6, 1)
-    bg.inputs["Strength"].default_value = 0.35
+    bg.inputs["Strength"].default_value = 0.25
     # camera rig follows the Root bone
     follow = bpy.data.objects.new("CamFollow", None)
     sc.collection.objects.link(follow)
@@ -1433,6 +1483,12 @@ def build_studio(rig):
     sc.render.fps = FPS
     sc.eevee.taa_render_samples = 48
     sc.eevee.use_shadows = True
+    try:  # ray-traced occlusion and bounce: contact shading in the folds (the flat "clay" look was its absence)
+        sc.eevee.use_raytracing = True
+        sc.eevee.ray_tracing_options.resolution_scale = "2"
+        sc.eevee.fast_gi_method = "GLOBAL_ILLUMINATION"
+    except (AttributeError, TypeError) as e:
+        print("raytrace", e)
     sc.view_settings.view_transform = "AgX"
     sc.view_settings.exposure = -1.0
     try:
@@ -1470,7 +1526,7 @@ def build():
 
     def head_rigid(co):  # beak and crest ride the skull rigidly (nearest-bone would hand the crest to the neck)
         return {"Head": 1.0} if co.y > 1.07 or crest_mask(co) > 0.5 else None
-    distance_weights(body, bones, exclude=("Jaw",) + tuple(f"Mem{s}{k}" for s in "LR" for k in range(1, 5)),
+    distance_weights(body, bones, exclude=("Jaw",) + tuple(f"Mem{s}{k}" for s in "LR" for k in range(1, 5)) + tuple(f"MemI{s}{k}" for s in "LR" for k in (1, 2)),
                      override=head_rigid)
     rigid(jaw, lambda co: {"Jaw": 1.0})
     for e in eyes:

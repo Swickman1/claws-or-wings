@@ -325,3 +325,7 @@ Full notes and playtest results are in `docs/GAMEPLAY.md`.
   - A mirror helper has to handle names ending in L (`Aim_FingerL`). A missed one makes both wings aim at one target.
   - A folded membrane won't collapse with arm bones alone. Chord bones along the finger, swung in line with it, gather
     the sheet. Past the last chord, hand the weight back to the finger, or the tip swings out like a flag.
+
+- 2026-12-16, Chandler on rebuild 2: "the models look like shit they look lazy and the animations have a lot of clipping
+  visually ... use your model kits ... semi-realistic". He DECLINED spending Meshy credits (image-to-3D) on it: the
+  Pteranodon stays script-built in Blender. Concept target (Codex, free): `art/dinos/Pteranodon/concept/gen/p1/p1.png`.
