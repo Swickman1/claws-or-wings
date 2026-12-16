@@ -279,3 +279,12 @@ Full notes and playtest results are in `docs/GAMEPLAY.md`.
   - Each bird has its own flight tuning.
 - **Gotcha:** `SoundController` in Studio differs from git (an edit made only in Studio, not mine). Whoever owns it
   should put it on disk.
+
+## 2026-12-16: final transformations, new modelling standard (T-Rex: Atlas, Pteranodon: Rook)
+- Chandler: T-Rex + flying dinosaur as the final transformations, rigged for animation, videos of each clip, and
+  "ignore our current modeling styling, we need to set a new standard". Spec and commands: `art/dinos/README.md`.
+- T-Rex done in Blender 5.3: `art/dinos/TRex/` (build script, TRex.blend, 5 MP4s, sheet, 19.3k-tri game FBX).
+  Not in Studio yet: the game still swaps code-posed Motor6D bodies (AnimalMotionController); a skinned dino needs
+  the Roblox 3D importer + an Animator path. TODO once both dinos are approved: tier 7 in AnimalConfig, import, clips.
+- Gotchas: loft rings need parallel transport; Generated coords (scaled by the bbox) keep procedural skin stuck to a
+  deforming mesh; turn the Jaw bone's deform off before auto weights when the jaw is a separate mesh.
