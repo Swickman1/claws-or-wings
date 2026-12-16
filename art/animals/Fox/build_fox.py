@@ -64,7 +64,7 @@ K.mirror("EarL", "EarR", parent="Head")
 p = K.part("LegFL", (0.17, 0.50, 0.80), "Body1")
 x, y = 0.17, 0.50
 rs = lathe2(K, p, [(Vector((x, y, z)), DOWN, r, su, sv) for z, r, su, sv in
-                   [(0.98, 0.06, 1.0, 1.0), (0.92, 0.10, 0.95, 1.1), (0.84, 0.115, 0.9, 1.15), (0.74, 0.11, 0.9, 1.12), (0.58, 0.085, 0.9, 1.0), (0.44, 0.066, 1.0, 1.0),
+                   [(0.95, 0.045, 1.0, 1.0), (0.89, 0.07, 0.95, 1.05), (0.82, 0.095, 0.9, 1.12), (0.72, 0.11, 0.9, 1.12), (0.58, 0.085, 0.9, 1.0), (0.44, 0.066, 1.0, 1.0),
                     (0.30, 0.058, 1.0, 1.0), (0.16, 0.052, 1.0, 1.0), (0.08, 0.055, 1.0, 1.0), (0.055, 0.05, 1.0, 1.0)]], N_LEG, "Fur")
 paw(K, p, Vector((x, y + 0.05, 0.045)), 0.21, 0.12, 0.085, "Dark")
 p.sink = rs[0]
@@ -73,9 +73,9 @@ K.mirror("LegFL", "LegFR", parent="Body1")
 # ---- hind legs: full thigh past the hips, hock angled back, rounded paw
 p = K.part("LegBL", (0.18, -0.60, 0.84), "Body2")
 d1, d2, d3 = Vector((0.15, 0.2, -1)).normalized(), Vector((0, -0.1, -1)).normalized(), Vector((0, -0.3, -1)).normalized()
-rs = lathe2(K, p, [(Vector((0.16, -0.62, 1.00)), d1, 0.07, 1.0, 1.0), (Vector((0.18, -0.615, 0.93)), d1, 0.125, 0.85, 1.08),
-                   (Vector((0.20, -0.605, 0.84)), d1, 0.16, 0.77, 1.14), (Vector((0.215, -0.59, 0.74)), d1, 0.165, 0.76, 1.14),
-                   (Vector((0.23, -0.56, 0.64)), d1, 0.15, 0.78, 1.10), (Vector((0.23, -0.53, 0.50)), d2, 0.10, 0.9, 1.0),
+rs = lathe2(K, p, [(Vector((0.15, -0.62, 1.00)), d1, 0.06, 1.0, 1.0), (Vector((0.165, -0.615, 0.92)), d1, 0.10, 0.9, 1.05),
+                   (Vector((0.18, -0.605, 0.82)), d1, 0.12, 0.88, 1.08), (Vector((0.195, -0.59, 0.71)), d1, 0.13, 0.86, 1.08),
+                   (Vector((0.21, -0.56, 0.61)), d1, 0.12, 0.88, 1.05), (Vector((0.23, -0.53, 0.50)), d2, 0.10, 0.9, 1.0),
                    (Vector((0.22, -0.58, 0.36)), d3, 0.07, 1.0, 1.0), (Vector((0.22, -0.63, 0.22)), d3, 0.058, 1.0, 1.0),
                    (Vector((0.22, -0.65, 0.10)), d3, 0.052, 1.0, 1.0), (Vector((0.22, -0.66, 0.06)), d3, 0.05, 1.0, 1.0)], N_LEG, "Fur")
 paw(K, p, Vector((0.22, -0.62, 0.045)), 0.21, 0.12, 0.085, "Dark")
@@ -105,14 +105,14 @@ for i, (name, parent, s0, s1) in enumerate(SEG):
     if i == 0:
         ss = [(0.0, 0.08), (0.10, 0.15), (0.20, 0.21), (0.30, 0.25)]
     else:
-        ss = [(s0 - 0.03, 0.55 * rad(s0)), (s0 + 0.01, 0.96 * rad(s0 + 0.01)), (s0 + 0.12, rad(s0 + 0.12))]
+        ss = [(s0 - 0.10, 0.45 * rad(s0)), (s0 - 0.05, 0.80 * rad(s0)), (s0, 0.95 * rad(s0)), (s0 + 0.12, rad(s0 + 0.12))]
     if s1 >= TAIL_END:
         # tip: rounded off over several rings into a point-sized cap (no visible end ring)
         ss += [(1.04, rad(1.04)), (1.10, 0.095), (1.15, 0.06), (1.18, 0.03), (1.195, 0.01)]
     else:
         if i == 1: ss += [(s0 + 0.24, rad(s0 + 0.24))]
-        r0 = 0.97 * rad(s1)
-        ss += [(s1 + r0 * math.sin(math.radians(a)), r0 * math.cos(math.radians(a))) for a in (0, 35, 62, 82)]
+        r0 = 0.85 * rad(s1)  # a little smaller than the child's opening so the fur flows over the joint
+        ss += [(s1 + r0 * math.sin(math.radians(a)), r0 * math.cos(math.radians(a))) for a in (0, 45, 80)]
     rs = lathe2(K, p, [(P0 + D * s, D, r, 1.0, 1.0) for s, r in ss], N_TAIL, "Fur")
     p.sink = rs[0]
 

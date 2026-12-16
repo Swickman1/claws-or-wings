@@ -1,0 +1,16 @@
+{
+ "paint": {
+  "nan": false,
+  "lum_min": 0.027111528115596525,
+  "lum_min_visible": 0.02710211343044342,
+  "coverage": 0.6807470321655273,
+  "clash": 0,
+  "islands": 128
+ },
+ "size": 1024,
+ "density_median": 237.8095398985751,
+ "density_p10": 201.16370276933392,
+ "density_p90": 288.2224492074657,
+ "roughness_min": 0.9105169177055359,
+ "roughness_mean": 0.949933648109436
+}

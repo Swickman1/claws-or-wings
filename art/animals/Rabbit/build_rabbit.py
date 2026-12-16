@@ -5,7 +5,7 @@ What changed against the first Rabbit: 20-sided torso with per-ring shape (round
 the hips), Catmull-Rom profiles, a rounder head with cheeks and a split muzzle bump, long upright cupped ears,
 rounded front paws and long hind feet (were boxes), and a round cotton tail.
 """
-import os, sys
+import os, sys, math
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "kit"))
 from creaturekit import Creature, Y, X, DOWN
@@ -90,9 +90,10 @@ K.mirror("LegBL", "LegBR", parent="Body2")
 # ---- tail: round cotton puff on the rump
 p = K.part("Tail1", (0, -0.80, 0.80), "Body2")
 TZ = 0.82
-rs = lathe2(K, p, [(Vector((0, y, TZ)), Y, r, 1.0, 1.0) for y, r in
-                   smooth_profile([(-0.72, 0.07), (-0.78, 0.14), (-0.86, 0.185), (-0.95, 0.19), (-1.03, 0.15), (-1.08, 0.08), (-1.10, 0.03)], 1)],
-            12, "Pale")
+# a true ball (as deep along Y as it is wide), centre 0.18 behind the rump surface, neck ring sunk in the rump
+TC, TR = -0.975, 0.185
+ball = [(TC + TR * math.cos(math.radians(a)), TR * math.sin(math.radians(a))) for a in (32, 55, 78, 100, 122, 143, 160, 172)]
+rs = lathe2(K, p, [(Vector((0, y, TZ)), Y, r, 1.0, 1.0) for y, r in [(-0.74, 0.07)] + ball], 12, "Pale")
 p.sink = rs[0]
 
 ORDER = ["Body1", "Body2", "Head", "EarL", "EarR", "LegFL", "LegFR", "LegBL", "LegBR", "Tail1"]
