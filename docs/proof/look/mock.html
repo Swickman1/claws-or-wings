@@ -1,0 +1,109 @@
+<!doctype html>
+<!-- Look mockup for Claws or Wings (not game code). ?look=a|b|c  &pair=meadow|forest
+     Render: chrome --headless --screenshot=out.png --window-size=1280,720 "file:///.../mock.html?look=a" -->
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F6EBD3; --paper2:#EADCBD; --bark:#3B2A20; --leaf:#5DA83A; --sky:#4FA8D8; --sun:#F5B93A; --berry:#D9483B;
+  --shadow:rgba(59,42,32,.28); --k:calc(100vh / 720);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100vw;height:100vh;overflow:hidden;font-family:Nunito,sans-serif;color:var(--bark)}
+.px{font-size:16px}
+/* stand-in for the 3D game behind the UI */
+.world{position:absolute;inset:0;background:#9fd0e8;overflow:hidden}
+.world svg{position:absolute;inset:0;width:100%;height:100%}
+.veil{position:absolute;inset:0;background:rgba(246,235,211,.38)}
+.stage{position:absolute;inset:0;font-size:16px}
+.title{position:absolute;top:calc(22 * var(--k));left:0;right:0;text-align:center}
+.title h1{font:700 calc(44 * var(--k)) Fredoka;letter-spacing:.01em;font-size:calc(44 * var(--k));color:var(--bark)}
+
+.clock{display:inline-flex;align-items:center;gap:calc(8 * var(--k));margin-top:calc(6 * var(--k));background:var(--paper);border-radius:calc(99 * var(--k));padding:calc(5 * var(--k)) calc(16 * var(--k)) calc(5 * var(--k)) calc(8 * var(--k));box-shadow:0 calc(4 * var(--k)) 0 var(--shadow)}
+.clock b{font:700 calc(22 * var(--k)) Fredoka}
+.clock i{width:calc(22 * var(--k));height:calc(22 * var(--k));border-radius:50%;background:conic-gradient(var(--sun) 0 70%,var(--paper2) 0);display:block}
+.cards{position:absolute;top:calc(158 * var(--k));left:0;right:0;display:flex;justify-content:center;gap:calc(44 * var(--k))}
+.card{width:calc(330 * var(--k));background:var(--paper);border-radius:calc(26 * var(--k));padding:calc(12 * var(--k)) calc(12 * var(--k)) calc(16 * var(--k));box-shadow:0 calc(9 * var(--k)) 0 var(--shadow);position:relative}
+.card.right{transform:rotate(1.2deg)} .card.left{transform:rotate(-1.2deg)}
+.scene{height:calc(176 * var(--k));border-radius:calc(17 * var(--k));position:relative;overflow:hidden}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.animal{position:absolute;left:50%;top:calc(-44 * var(--k));width:calc(236 * var(--k));transform:translateX(-50%);filter:drop-shadow(0 calc(6 * var(--k)) 0 rgba(59,42,32,.22))}
+.name{display:flex;align-items:center;justify-content:space-between;margin:calc(12 * var(--k)) calc(6 * var(--k)) calc(2 * var(--k))}
+.name h2{font:700 calc(38 * var(--k)) Fredoka;font-size:calc(38 * var(--k))}
+.tag{display:flex;align-items:center;gap:calc(6 * var(--k));border-radius:calc(99 * var(--k));padding:calc(5 * var(--k)) calc(13 * var(--k)) calc(5 * var(--k)) calc(9 * var(--k));color:var(--paper)}
+.tag b{font:700 calc(17 * var(--k)) Fredoka;letter-spacing:.04em}
+.tag svg{width:calc(20 * var(--k));height:calc(20 * var(--k))}
+.tag.land{background:var(--leaf)} .tag.fly{background:var(--sky)}
+.stat{display:flex;align-items:center;gap:calc(10 * var(--k));margin:calc(7 * var(--k)) calc(6 * var(--k)) 0}
+.stat span{font:900 calc(15 * var(--k)) Nunito;width:calc(64 * var(--k));font-size:calc(15 * var(--k));opacity:.8}
+.stat .bar{flex:1;height:calc(13 * var(--k));border-radius:calc(99 * var(--k));background:var(--paper2);overflow:hidden}
+.stat .bar i{display:block;height:100%;border-radius:calc(99 * var(--k));background:var(--bark)}
+.line{margin:calc(11 * var(--k)) calc(6 * var(--k)) 0;font:800 calc(17 * var(--k)) Nunito;font-size:calc(17 * var(--k));line-height:1.25}
+.line small{display:block;font:800 calc(14 * var(--k)) Nunito;opacity:.62}
+.pick{margin:calc(14 * var(--k)) calc(6 * var(--k)) 0;height:calc(54 * var(--k));border-radius:calc(17 * var(--k));background:var(--sun);display:flex;align-items:center;justify-content:center;box-shadow:0 calc(6 * var(--k)) 0 #C98B1C}
+.pick b{font:700 calc(25 * var(--k)) Fredoka;color:var(--bark)}
+/* XP strip */
+.xp{position:absolute;left:50%;bottom:calc(26 * var(--k));transform:translateX(-50%);width:calc(560 * var(--k));height:calc(54 * var(--k));background:var(--paper);border-radius:calc(99 * var(--k));box-shadow:0 calc(6 * var(--k)) 0 var(--shadow);display:flex;align-items:center;padding:0 calc(9 * var(--k));gap:calc(10 * var(--k))}
+.xp .me{width:calc(68 * var(--k));height:calc(68 * var(--k));border-radius:50%;background:var(--paper);margin:calc(-12 * var(--k)) 0 calc(-12 * var(--k)) calc(-14 * var(--k));box-shadow:0 calc(6 * var(--k)) 0 var(--shadow);position:relative;overflow:hidden;border:calc(6 * var(--k)) solid var(--paper)}
+.xp .me div{position:absolute;inset:0;border-radius:50%;background:#F8D98B}
+.xp .me img{position:absolute;width:150%;left:-18%;top:-6%}
+.xp .track{flex:1;height:calc(22 * var(--k));border-radius:calc(99 * var(--k));background:var(--paper2);overflow:hidden}
+.xp .track i{display:block;width:100%;height:100%;border-radius:calc(99 * var(--k));background:var(--leaf)}
+.xp b{font:700 calc(20 * var(--k)) Fredoka;margin-right:calc(10 * var(--k))}
+.note{position:absolute;left:calc(14 * var(--k));top:calc(12 * var(--k));font:800 calc(13 * var(--k)) Nunito;background:var(--bark);color:var(--paper);padding:calc(4 * var(--k)) calc(10 * var(--k));border-radius:calc(8 * var(--k))}
+/* look B: paper cut - everything is paper, colour only as small cut pieces */
+body.b .card{border-radius:calc(8 * var(--k));transform:none;box-shadow:0 0 0 calc(2 * var(--k)) var(--paper2),calc(10 * var(--k)) calc(10 * var(--k)) 0 var(--shadow)}
+body.b .scene{border-radius:calc(4 * var(--k))} body.b .pick{background:var(--bark);box-shadow:none;border-radius:calc(6 * var(--k))} body.b .pick b{color:var(--paper)}
+body.b .clock,body.b .xp{border-radius:calc(8 * var(--k));box-shadow:calc(6 * var(--k)) calc(6 * var(--k)) 0 var(--shadow)} body.b .xp .track,body.b .xp .track i,body.b .stat .bar,body.b .stat .bar i{border-radius:calc(3 * var(--k))}
+body.b .tag{border-radius:calc(6 * var(--k))}
+/* look C: dusk camp - dark paper, warm light */
+body.c{--paper:#22303F;--paper2:#33475B;--bark:#F6EBD3;--shadow:rgba(8,14,22,.5)}
+body.c .veil{background:rgba(14,22,34,.55)} body.c .title h1{color:#F6EBD3}
+body.c .pick b,body.c .tag b{color:#22303F} body.c .tag{color:#22303F} body.c .stat .bar i{background:var(--sun)}
+</style></head><body>
+<div class="world"><svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice">
+  <rect width="1280" height="720" fill="#A9D8EC"/><circle cx="1010" cy="150" r="70" fill="#FFF3C4"/>
+  <path d="M0 420 Q220 300 470 400 T900 380 T1280 410 V720 H0Z" fill="#8CC76A"/>
+  <path d="M0 520 Q300 420 620 510 T1280 480 V720 H0Z" fill="#6FB045"/>
+  <path d="M0 640 Q400 560 800 630 T1280 600 V720 H0Z" fill="#4E963C"/>
+</svg></div>
+<div class="veil"></div>
+<div class="stage">
+  <div class="note" id="note"></div>
+  <div class="title"><h1>Pick your next animal</h1><br><div class="clock"><i></i><b>14</b></div></div>
+  <div class="cards" id="cards"></div>
+  <div class="xp"><div class="me"><div></div><img id="meimg"></div><div class="track"><i></i></div><b>Evolve!</b></div>
+</div>
+<script>
+const q=new URLSearchParams(location.search), look=q.get('look')||'a', pair=q.get('pair')||'meadow';
+document.body.className=look;
+const ART='../../../art/out/';
+const ZONES={ // sky, far, mid, near, sun
+  meadow:['#F8D98B','#A9D36B','#6FB045','#3F8A3A','#FFF3C4'],
+  forest:['#BFE3D6','#5FA37A','#3C7F63','#245A49','#FFF6D8'],
+  dusk:['#2B3F5C','#3E5B6E','#2F4A55','#1E3540','#F5B93A']};
+const PAIRS={
+  meadow:{me:'Mouse',zone:'meadow',list:[
+    {id:'Rabbit',kind:'land',h:6,b:4,s:6,ab:'Sprint burst',eats:'Carrots, clover'},
+    {id:'Sparrow',kind:'fly',h:3,b:2,s:7,ab:'Short flight',eats:'Bugs, tree seeds'}]},
+  forest:{me:'Rabbit',zone:'forest',list:[
+    {id:'Fox',kind:'land',h:8,b:7,s:6,ab:'Pounce on flyers',eats:'Mice, eggs'},
+    {id:'Crow',kind:'fly',h:5,b:4,s:8,ab:'Steals dropped food',eats:'Nest eggs, scraps'}]}};
+const P=PAIRS[pair], Z=ZONES[look==='c'?'dusk':P.zone];
+const paw='<svg viewBox="0 0 24 24" fill="currentColor"><ellipse cx="12" cy="16" rx="6" ry="5"/><circle cx="5" cy="9.5" r="2.6"/><circle cx="10" cy="5.5" r="2.6"/><circle cx="15" cy="5.5" r="2.6"/><circle cx="19.5" cy="9.5" r="2.6"/></svg>';
+const wing='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 14C6 4 15 3 22 5c-1 3-3 4-5 5 2 0 3 0 4 1-2 3-5 4-8 4 1 1 2 1 3 2-5 2-10 1-14-3z"/></svg>';
+function scene(kind){
+  const land=`<path d="M0 95 Q70 50 150 85 T306 70 V210 H0Z" fill="${Z[1]}"/><path d="M0 135 Q90 95 180 130 T306 115 V210 H0Z" fill="${Z[2]}"/><path d="M0 178 Q110 150 200 172 T306 160 V210 H0Z" fill="${Z[3]}"/>`;
+  const sky=`<g fill="#fff" opacity=".85"><rect x="24" y="52" width="92" height="22" rx="11"/><rect x="48" y="38" width="46" height="22" rx="11"/><rect x="196" y="96" width="84" height="20" rx="10"/><rect x="214" y="84" width="40" height="20" rx="10"/></g><path d="M0 172 Q90 140 180 168 T306 156 V210 H0Z" fill="${Z[2]}"/><path d="M0 194 Q110 172 200 190 T306 182 V210 H0Z" fill="${Z[3]}"/>`;
+  return `<svg viewBox="0 0 306 210" preserveAspectRatio="none"><rect width="306" height="210" fill="${Z[0]}"/><circle cx="${kind==='fly'?232:70}" cy="${kind==='fly'?50:62}" r="34" fill="${Z[4]}"/>${kind==='fly'?sky:land}</svg>`;
+}
+const bar=(n,v)=>`<div class="stat"><span>${n}</span><div class="bar"><i style="width:${v/20*100}%"></i></div></div>`;
+document.getElementById('cards').innerHTML=P.list.map((a,i)=>`
+ <div class="card ${i?'right':'left'}"><div class="scene">${scene(a.kind)}</div><img class="animal" src="${ART}${a.id}.png">
+  <div class="name"><h2>${a.id}</h2><div class="tag ${a.kind}">${a.kind==='fly'?wing:paw}<b>${a.kind==='fly'?'FLYING':'LAND'}</b></div></div>
+  ${bar('Health',a.h)}${bar('Bite',a.b)}${bar('Speed',a.s)}
+  <div class="line">${a.ab}<small>Eats ${a.eats.toLowerCase()}</small></div>
+  <div class="pick"><b>Become ${a.id}</b></div></div>`).join('');
+document.getElementById('meimg').src=ART+P.me+'.png';
+document.getElementById('note').textContent='MOCKUP  look '+({a:'A  Park poster',b:'B  Paper cut',c:'C  Dusk camp'})[look];
+</script></body></html>
