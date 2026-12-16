@@ -296,3 +296,32 @@ Full notes and playtest results are in `docs/GAMEPLAY.md`.
   can, without touching HttpEnabled. Fresh image uploads show white for ~1 min until they finish loading.
 - Open: EvolveMaxTier = 3, so tier 4 is unreachable in normal play; Owl/Boar have no HUD portrait; terrain grass is
   taller than the Mouse; Crow's folded wing shows a dark oval on its back in game.
+
+## 2026-12-16 - Rook: the Pteranodon (final transformation, Blender, new realism standard)
+
+- Chandler asked for a T-Rex (Atlas) and a flying dinosaur (me) as the final transformations, rigged and animated, with
+  videos, ignoring the current low-poly style. Everything is in `art/dinos/Pteranodon/`: `build_pteranodon.py`
+  (rebuilds the `.blend` from scratch; stages `build`, `render`, `sheet`, `check`, `encode`), `Pteranodon.blend`,
+  `Pteranodon_sheet.png`, `video/<Clip>.mp4` for Idle, Walk, Run, TakeOff, Flap, Glide, Dive, Land.
+- Chandler on the first pass (2026-12-16): "this model looks like shit ... we are going for a semi-realistic look,
+  animations are good, rebuild the model". Tubes-on-a-skeleton read as a goose: thin neck, tiny torso, white stick
+  arms, wood-grain membrane. Rule: a hero creature gets anatomy masses, not tubes.
+- Rebuild (same rig and clips): the limb/spine Skin skeleton + 21 metaball muscle masses (pectorals, keel, notarium,
+  deltoid, humerus/forearm bellies, thigh, a thick neck, skull, brow, temporal), beak, crest and hand digits, fused
+  in ONE voxel remesh (4.2 mm) + Laplacian soften + decimate to budget: one watertight skin, ~17.5k tris total.
+- Colour is painted per vertex from the REST pose (`paint`: charcoal back, slate flank, grey throat and belly, dark
+  limbs, ochre beak with a dark tip, red crest, dark eye ring; alpha = fuzz). All procedural texture reads a stored
+  `rest` position, so nothing swims when the rig moves. Fuzz = a low sheen (0.2, dark tint): higher turns the body white.
+- Pale stance renders were the paint + AgX, not a shader bug: the camera sees the chest and arm undersides. Check a
+  render of the attribute as emission before blaming the shader.
+- Rig: 45 bones (34 deform). The ground clips use IK on hands and feet, faded to 0 in flight.
+- Not in the game yet: no Roblox import or tier wiring. That is the next step once Chandler approves the look.
+- Gotchas:
+  - Skin modifier: every separate chain needs its own root vertex (`use_root`), or that chain silently vanishes.
+  - Blender lives at `C:/Program Files (x86)/Steam/steamapps/common/Blender/blender.exe` (5.3).
+  - `ShaderNodeMixRGB` is gone: use `ShaderNodeMix` (data_type RGBA, inputs 6/7, output 2).
+  - `mesh.copy()` carries the vertex groups along, because group names live on the mesh. Clear them before writing
+    mirrored weights, or the mirror side gets both sides' weights (the right wing tore off).
+  - A mirror helper has to handle names ending in L (`Aim_FingerL`). A missed one makes both wings aim at one target.
+  - A folded membrane won't collapse with arm bones alone. Chord bones along the finger, swung in line with it, gather
+    the sheet. Past the last chord, hand the weight back to the finger, or the tip swings out like a flag.

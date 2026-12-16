@@ -9,7 +9,10 @@ Pteranodon for "fly or die": mesh + materials + rig + 8 actions + studio + rende
 
 Axes: front +Y, up +Z, 1 unit = 1 m, wingspan ~6.9 m. The rest pose is the spread-wing flight pose (clean membrane
 weights); the quadrupedal stance (wing-knuckle walk, the long 4th finger folded back) comes from the actions.
-Body: a Skin-modifier skeleton (radii) + Subdivision, applied. Beak, jaw, crest: smooth lofts. Membranes: a
+Body: a Skin-modifier limb/spine skeleton + metaball muscle masses (MASSES) + lofted beak and crest + hand digits,
+fused by one voxel remesh, softened and decimated: one watertight skin. Colour is painted per vertex from the rest
+pose (`paint`), procedural detail reads the stored `rest` position so it never swims. Jaw is a separate loft (it
+opens), eyes and claws separate pieces. Membranes: a
 solidified sheet weighted along the arm/finger bones and back to the leg, plus four chord bones per wing (MemL/R1-4,
 children of the 4th finger) that swing in line with the finger when it folds so the membrane gathers along it.
 Body weights are nearest-bone-segment distance weights (side-aware, smoothed), computed here rather than with
@@ -45,9 +48,9 @@ HIPJ, KNEE, ANKLE, TOE = V((0.085, -0.03, 0.60)), V((0.12, -0.30, 0.58)), V((0.1
 LEG = [(HIPJ, 0.060), (KNEE, 0.040), (ANKLE, 0.022), (TOE, 0.012)]
 HAND_TIP = KNUCKLE + V((0, 0.11, -0.04))
 
-BEAK = [((0, 1.10, 0.975), 0.050, 0.045), ((0, 1.35, 0.965), 0.035, 0.034), ((0, 1.60, 0.950), 0.022, 0.024),
-        ((0, 1.85, 0.930), 0.010, 0.012), ((0, 1.995, 0.915), 0.0015, 0.002)]
-JAW = [((0, 1.07, 0.930), 0.045, 0.030), ((0, 1.35, 0.924), 0.031, 0.021), ((0, 1.60, 0.915), 0.020, 0.014),
+BEAK = [((0, 1.10, 0.975), 0.040, 0.047), ((0, 1.35, 0.965), 0.026, 0.035), ((0, 1.60, 0.950), 0.016, 0.025),
+        ((0, 1.85, 0.930), 0.008, 0.012), ((0, 1.995, 0.915), 0.0015, 0.002)]  # laterally compressed
+JAW = [((0, 1.07, 0.930), 0.036, 0.032), ((0, 1.35, 0.924), 0.024, 0.022), ((0, 1.60, 0.915), 0.015, 0.015),
        ((0, 1.85, 0.905), 0.009, 0.007), ((0, 1.97, 0.900), 0.0015, 0.0015)]
 CREST = [((0, 1.03, 1.000), 0.020, 0.058), ((0, 0.86, 1.070), 0.012, 0.068), ((0, 0.69, 1.128), 0.009, 0.052),
          ((0, 0.53, 1.175), 0.006, 0.030), ((0, 0.43, 1.196), 0.0015, 0.005)]
@@ -166,14 +169,14 @@ def build_body():
     # junction vertices on the spine nearest the chest and hips
     def nearest(p):
         return min(spine_idx, key=lambda i: (verts[i] - V(p)).length)
-    chest_i = nearest(SPINE[CHEST][0])
     hips_i = nearest(SPINE[HIPS][0])
+    roots = []
     for side in (1, -1):
         f = (lambda v: V(v)) if side == 1 else (lambda v: mx(V(v)))
         arm = [(f(p), r) for p, r in resample(ARM[:5], 0.04)] + [(f(p), r) for p, r in resample(ARM[4:], 0.08)[1:]]
-        add_chain([(verts[chest_i], 0)] + arm, start_index=chest_i)
+        roots.append(add_chain(arm)[0])  # a separate shell: the voxel fuse unions it with the shoulder mass
         leg = [(f(p), r) for p, r in resample(LEG, 0.035)]
-        add_chain([(verts[hips_i], 0)] + leg, start_index=hips_i)
+        roots.append(add_chain(leg)[0])
     me = bpy.data.meshes.new("BodySkin")
     me.from_pydata([tuple(v) for v in verts], edges, [])
     ob = new_object("Body", me)
@@ -183,7 +186,8 @@ def build_body():
     sd = me.skin_vertices[0].data
     for i, r in enumerate(radii):
         sd[i].radius = (max(r, 0.004), max(r, 0.004))
-    sd[hips_i].use_root = True
+    for i in [hips_i] + roots:
+        sd[i].use_root = True
     sub = ob.modifiers.new("Sub", "SUBSURF")
     sub.levels = sub.render_levels = 1
     eval_mesh(ob, "Body")
@@ -195,6 +199,89 @@ def build_body():
     bm.free()
     ob.data.shade_smooth()
     return ob
+
+
+MB_K = 1.0 / 0.575  # metaball (stiffness 2, threshold 0.6): a lone element's surface sits at 0.575 x radius
+
+
+def pitch_quat(a, b):
+    """rotation that turns +Y toward the a->b direction (pitch about X, then yaw about Z)"""
+    d = (V(b) - V(a)).normalized()
+    return V((0, 1, 0)).rotation_difference(d)
+
+
+MASSES = [  # (centre, semi-axes (x, y, z), aim (a, b) or None, mirrored) - muscle and bone masses over the skeleton
+    ((0, -0.05, 0.632), (0.072, 0.13, 0.072), None, False),               # pelvis
+    ((0, 0.12, 0.642), (0.112, 0.17, 0.112), None, False),                # belly
+    ((0, 0.31, 0.665), (0.138, 0.18, 0.135), None, False),                # chest / flight-muscle mass
+    ((0, 0.34, 0.570), (0.060, 0.14, 0.070), None, False),                # sternum keel
+    ((0, 0.38, 0.748), (0.068, 0.12, 0.042), None, False),                # notarium hump between the shoulders
+    ((0.090, 0.37, 0.635), (0.088, 0.12, 0.090), None, True),             # pectoralis
+    ((0.125, 0.44, 0.712), (0.082, 0.08, 0.078), None, True),            # shoulder (deltoid)
+    ((0.25, 0.462, 0.724), (0.072, 0.13, 0.068), (SHOULDER, ELBOW), True),  # humerus + its big crest
+    ((0.50, 0.462, 0.740), (0.054, 0.15, 0.048), (ELBOW, WRIST), True),   # forearm muscle belly (elbow end)
+    ((0.68, 0.432, 0.740), (0.034, 0.12, 0.032), (ELBOW, WRIST), True),   # forearm, wrist end
+    ((0.090, -0.11, 0.598), (0.055, 0.13, 0.058), (HIPJ, KNEE), True),    # thigh
+    ((0.12, -0.38, 0.580), (0.030, 0.10, 0.030), (KNEE, ANKLE), True),    # shank
+    ((0, 0.53, 0.757), (0.128, 0.12, 0.130), None, False),                # neck base
+    ((0, 0.62, 0.800), (0.112, 0.10, 0.114), ((0, 0.53, 0.75), (0, 0.72, 0.85)), False),
+    ((0, 0.73, 0.858), (0.098, 0.10, 0.100), ((0, 0.62, 0.80), (0, 0.84, 0.905)), False),
+    ((0, 0.85, 0.908), (0.086, 0.09, 0.088), ((0, 0.73, 0.858), (0, 0.97, 0.955)), False),
+    ((0, 0.955, 0.946), (0.076, 0.08, 0.080), ((0, 0.85, 0.908), (0, 1.04, 0.972)), False),
+    ((0, 1.045, 0.976), (0.066, 0.115, 0.074), None, False),              # skull
+    ((0, 1.02, 0.928), (0.046, 0.08, 0.040), None, False),                # throat / jaw muscles
+    ((0.038, 1.10, 1.004), (0.024, 0.04, 0.020), None, True),             # brow over the eye
+    ((0.032, 1.00, 0.985), (0.030, 0.05, 0.040), None, True),             # temporal muscle
+]
+
+
+def build_masses():
+    mb = bpy.data.metaballs.new("Masses")
+    mb.resolution = mb.render_resolution = 0.007
+    mb.threshold = 0.6
+    for c, semi, aim, mir in MASSES:
+        for side in ((1, -1) if mir else (1,)):
+            el = mb.elements.new(type="ELLIPSOID")
+            el.co = V((c[0] * side, c[1], c[2]))
+            el.radius = MB_K
+            el.stiffness = 2.0
+            el.size_x, el.size_y, el.size_z = semi
+            if aim:
+                a, b = V(aim[0]), V(aim[1])
+                if side < 0:
+                    a, b = mx(a), mx(b)
+                el.rotation = pitch_quat(a, b)
+    ob = new_object("Masses", mb)
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(dg), depsgraph=dg)
+    me.name = "MassesMesh"
+    bpy.data.objects.remove(ob)
+    bpy.data.metaballs.remove(mb)
+    return new_object("MassesMesh", me)
+
+
+def fuse(name, parts, voxel, tris):
+    """union of overlapping closed shells -> one watertight skin (voxel remesh), softened, decimated to budget"""
+    body = parts[0]
+    with bpy.context.temp_override(active_object=body, object=body, selected_objects=parts,
+                                   selected_editable_objects=parts):
+        assert bpy.ops.object.join() == {"FINISHED"}
+    rm = body.modifiers.new("Voxel", "REMESH")
+    rm.mode = "VOXEL"
+    rm.voxel_size = voxel
+    rm.adaptivity = 0.0
+    sm = body.modifiers.new("Soften", "LAPLACIANSMOOTH")
+    sm.lambda_factor = 0.6
+    sm.iterations = 3
+    sm.use_volume_preserve = True
+    eval_mesh(body, name)
+    now = len(body.data.polygons) * 2
+    dec = body.modifiers.new("Budget", "DECIMATE")
+    dec.ratio = min(1.0, tris / max(now, 1))
+    eval_mesh(body, name)
+    body.name = name
+    body.data.shade_smooth()
+    return body
 
 
 def loft(name, path, ring=16, sub=1):
@@ -437,7 +524,7 @@ def seg_dist(p, a, b):
     return (a + ab * t - p).length
 
 
-def distance_weights(ob, bones, exclude=()):
+def distance_weights(ob, bones, exclude=(), override=None):
     segs = [(n, h, t) for n, h, t, p, d in bones if d and n not in exclude]
     me = ob.data
     out = []
@@ -472,6 +559,11 @@ def distance_weights(ob, bones, exclude=()):
             s = sum(acc.values())
             new.append({k: x / s for k, x in acc.items() if x / s > 0.01})
         out = new
+    if override:
+        for i, v in enumerate(me.vertices):
+            o = override(v.co)
+            if o:
+                out[i] = o
     for i, w in enumerate(out):
         s = sum(w.values())
         for k, x in w.items():
@@ -504,133 +596,257 @@ def link(mat, a, b):
     mat.node_tree.links.new(a, b)
 
 
-def mix_rgb(mat, blend, fac, loc):
-    n = node(mat, "ShaderNodeMix", loc)
-    n.data_type = "RGBA"
-    n.blend_type = blend
-    n.inputs["Factor"].default_value = fac
-    return n, n.inputs["A_Color" if "A_Color" in n.inputs else 6], n.inputs["B_Color" if "B_Color" in n.inputs else 7], \
-        n.outputs["Result_Color" if "Result_Color" in n.outputs else 2]
+def smoothstep(a, b, x):
+    t = max(0.0, min(1.0, (x - a) / (b - a)))
+    return t * t * (3 - 2 * t)
 
 
-def skin_bump(mat, bsdf, scale, strength):
-    tc = node(mat, "ShaderNodeTexCoord", (-1200, -400))
-    vor = node(mat, "ShaderNodeTexVoronoi", (-950, -400))
-    vor.inputs["Scale"].default_value = scale
-    noi = node(mat, "ShaderNodeTexNoise", (-950, -650))
-    noi.inputs["Scale"].default_value = scale * 0.08
-    link(mat, tc.outputs["Object"], vor.inputs["Vector"])
-    link(mat, tc.outputs["Object"], noi.inputs["Vector"])
-    mix = node(mat, "ShaderNodeMath", (-700, -500))
-    mix.operation = "MULTIPLY_ADD"
-    link(mat, vor.outputs["Distance"], mix.inputs[0])
-    mix.inputs[1].default_value = 1.0
-    link(mat, noi.outputs["Fac"], mix.inputs[2])
-    bump = node(mat, "ShaderNodeBump", (-450, -500))
-    bump.inputs["Strength"].default_value = strength
-    bump.inputs["Distance"].default_value = 0.002
-    link(mat, mix.outputs[0], bump.inputs["Height"])
-    link(mat, bump.outputs["Normal"], bsdf.inputs["Normal"])
-    return noi
+def lerp3(a, b, t):
+    return tuple(x + (y - x) * t for x, y in zip(a, b))
 
 
-def mat_body():
+def crest_mask(co):
+    """1 inside the crest blade (above the skull, behind the beak base)"""
+    if co.y > 1.06:
+        return 0.0
+    best = min(seg_dist(co, V(a[0]), V(b[0])) - max(a[2], b[2]) for a, b in zip(CREST, CREST[1:]))
+    above = smoothstep(0.995, 1.04, co.z + 0.25 * max(0.0, 1.03 - co.y))
+    return above * (1.0 - smoothstep(-0.005, 0.02, best))
+
+
+PAL = {  # linear albedo
+    "back": (0.022, 0.022, 0.025), "flank": (0.070, 0.066, 0.063), "belly": (0.20, 0.19, 0.175),
+    "neck": (0.17, 0.165, 0.155), "limb": (0.032, 0.030, 0.030), "limb_under": (0.065, 0.060, 0.056),
+    "beak": (0.46, 0.37, 0.21), "beak_tip": (0.07, 0.06, 0.05), "culmen": (0.20, 0.15, 0.09),
+    "crest_base": (0.42, 0.24, 0.06), "crest": (0.38, 0.045, 0.025), "crest_tip": (0.05, 0.015, 0.012),
+    "eye_ring": (0.018, 0.016, 0.016),
+}
+
+
+def paint(co, n):
+    """per-vertex albedo + fuzz (pycnofibres) from the REST position and normal: countershaded body, pale neck,
+    darker wings/limbs, ochre beak with a dark tip, red crest; alpha = fuzz (0 on beak and crest)"""
+    up = max(-1.0, min(1.0, n.z))
+    cs = smoothstep(-0.55, 0.45, up)  # 0 belly .. 1 back
+    body = lerp3(PAL["belly"], PAL["flank"], smoothstep(0.0, 0.5, cs))
+    body = lerp3(body, PAL["back"], smoothstep(0.5, 1.0, cs))
+    # head and neck paler (the classic grey-white neck), back of the neck still dark
+    neckness = smoothstep(0.48, 0.62, co.y) * (1 - smoothstep(1.06, 1.12, co.y))
+    neck = lerp3(PAL["neck"], PAL["back"], smoothstep(0.55, 1.0, cs) * 0.8)
+    col = lerp3(body, neck, neckness)
+    # limbs: arms (|x| beyond the shoulder) and legs (below the hips) darker, lightly countershaded
+    limb = max(smoothstep(0.17, 0.26, abs(co.x)), smoothstep(-0.02, -0.16, co.y) * smoothstep(0.62, 0.55, co.z))
+    col = lerp3(col, lerp3(PAL["limb_under"], PAL["limb"], cs), limb)
+    fuzz = 1.0 - 0.6 * smoothstep(0.6, 1.3, abs(co.x))
+    # beak: ochre keratin, darker culmen ridge, dark tip
+    bk = smoothstep(1.08, 1.13, co.y)
+    beak = lerp3(PAL["beak"], PAL["culmen"], smoothstep(0.4, 0.9, up) * 0.6)
+    beak = lerp3(beak, PAL["beak_tip"], smoothstep(1.62, 1.95, co.y))
+    col = lerp3(col, beak, bk)
+    fuzz *= 1 - bk
+    # crest: yellow-ochre base -> red -> near-black trailing tip
+    cm = crest_mask(co)
+    t = smoothstep(1.02, 0.45, co.y)
+    crest = lerp3(PAL["crest_base"], PAL["crest"], smoothstep(0.0, 0.3, t))
+    crest = lerp3(crest, PAL["crest_tip"], smoothstep(0.6, 1.0, t))
+    col = lerp3(col, crest, cm)
+    fuzz *= 1 - cm
+    # dark skin ring round each eye
+    for e in (EYE[0], mx(EYE[0])):
+        col = lerp3(col, PAL["eye_ring"], 1 - smoothstep(0.022, 0.034, (co - e).length))
+    return col + (fuzz,)
+
+
+def write_paint(ob, rest_only=False):
+    me = ob.data
+    rest = me.attributes.new("rest", "FLOAT_VECTOR", "POINT")
+    for v in me.vertices:
+        rest.data[v.index].vector = v.co
+    if rest_only:
+        return
+    pa = me.attributes.new("paint", "FLOAT_COLOR", "POINT")
+    for v in me.vertices:
+        pa.data[v.index].color = paint(v.co, v.normal)
+
+
+def rest_coords(m, loc):
+    a = node(m, "ShaderNodeAttribute", loc)
+    a.attribute_name = "rest"
+    return a.outputs["Vector"]
+
+
+def mat_skin():
+    """painted albedo x fine mottling; pycnofibre fuzz as sheen; bump from the rest position (no swimming)"""
     m = bpy.data.materials.new("Ptera_Skin")
     b = principled(m)
-    b.inputs["Roughness"].default_value = 0.82
-    attr = node(m, "ShaderNodeAttribute", (-1200, 200))
-    attr.attribute_name = "shade"
-    ramp = node(m, "ShaderNodeValToRGB", (-900, 200))
-    els = ramp.color_ramp.elements
-    els[0].position, els[0].color = 0.15, (0.66, 0.62, 0.55, 1)   # pale belly
-    els[1].position, els[1].color = 0.85, (0.055, 0.06, 0.07, 1)  # dark slate back
-    mid = els.new(0.5)
-    mid.color = (0.22, 0.21, 0.20, 1)
-    link(m, attr.outputs["Fac"], ramp.inputs["Fac"])
-    noi = skin_bump(m, b, 420.0, 0.25)
-    mul, ia, ib, out = mix_rgb(m, "MULTIPLY", 0.25, (-550, 200))
-    link(m, ramp.outputs["Color"], ia)
-    link(m, noi.outputs["Color"], ib)
-    link(m, out, b.inputs["Base Color"])
+    rest = rest_coords(m, (-1500, 0))
+    pa = node(m, "ShaderNodeAttribute", (-1500, 300))
+    pa.attribute_name = "paint"
+    mott = node(m, "ShaderNodeTexNoise", (-1200, 200))
+    mott.inputs["Scale"].default_value = 18.0
+    mott.inputs["Detail"].default_value = 6.0
+    link(m, rest, mott.inputs["Vector"])
+    mr = node(m, "ShaderNodeMapRange", (-1000, 200))
+    mr.inputs["To Min"].default_value = 0.78
+    mr.inputs["To Max"].default_value = 1.18
+    link(m, mott.outputs["Fac"], mr.inputs["Value"])
+    mul = node(m, "ShaderNodeVectorMath", (-800, 300))
+    mul.operation = "MULTIPLY"
+    link(m, pa.outputs["Color"], mul.inputs[0])
+    link(m, mr.outputs["Result"], mul.inputs[1])
+    link(m, mul.outputs["Vector"], b.inputs["Base Color"])
+    b.inputs["Roughness"].default_value = 0.8
+    # fuzz: a soft sheen where the paint alpha says so
+    sw = node(m, "ShaderNodeMath", (-800, 0))
+    sw.operation = "MULTIPLY"
+    link(m, pa.outputs["Alpha"], sw.inputs[0])
+    sw.inputs[1].default_value = 0.2
+    link(m, sw.outputs[0], b.inputs["Sheen Weight"])
+    b.inputs["Sheen Roughness"].default_value = 0.45
+    b.inputs["Sheen Tint"].default_value = (0.32, 0.30, 0.28, 1)
+    # bump: fibre-scale noise + scale-like cells, both on rest coords
+    fib = node(m, "ShaderNodeTexNoise", (-1200, -300))
+    fib.inputs["Scale"].default_value = 700.0
+    fib.inputs["Detail"].default_value = 2.0
+    link(m, rest, fib.inputs["Vector"])
+    cel = node(m, "ShaderNodeTexVoronoi", (-1200, -550))
+    cel.inputs["Scale"].default_value = 160.0
+    link(m, rest, cel.inputs["Vector"])
+    add = node(m, "ShaderNodeMath", (-950, -400))
+    add.operation = "MULTIPLY_ADD"
+    link(m, cel.outputs["Distance"], add.inputs[0])
+    add.inputs[1].default_value = 0.6
+    link(m, fib.outputs["Fac"], add.inputs[2])
+    bump = node(m, "ShaderNodeBump", (-700, -400))
+    bump.inputs["Strength"].default_value = 0.22
+    bump.inputs["Distance"].default_value = 0.002
+    link(m, add.outputs[0], bump.inputs["Height"])
+    link(m, bump.outputs["Normal"], b.inputs["Normal"])
     return m
 
 
 def mat_membrane():
+    """thin wing skin: dark red-brown, fine actinofibril lines along the chord, faint veins, darker trailing margin,
+    warm translucency when backlit; all texture on memuv / rest coords so nothing swims"""
     m = bpy.data.materials.new("Ptera_Membrane")
     b = principled(m)
     b.inputs["Roughness"].default_value = 0.78
-    attr = node(m, "ShaderNodeAttribute", (-1300, 200))
+    b.inputs["Sheen Weight"].default_value = 0.15
+    b.inputs["Sheen Roughness"].default_value = 0.5
+    attr = node(m, "ShaderNodeAttribute", (-1600, 200))
     attr.attribute_name = "memuv"
-    sep = node(m, "ShaderNodeSeparateXYZ", (-1100, 200))
+    sep = node(m, "ShaderNodeSeparateXYZ", (-1400, 200))
     link(m, attr.outputs["Vector"], sep.inputs["Vector"])
-    # base: dark umber near the body, warmer and thinner toward the trailing edge
-    ramp = node(m, "ShaderNodeValToRGB", (-800, 300))
-    ramp.color_ramp.elements[0].color = (0.16, 0.10, 0.08, 1)
-    ramp.color_ramp.elements[1].color = (0.42, 0.24, 0.16, 1)
+    rest = rest_coords(m, (-1600, -300))
+    # base colour across the chord: dark at the arm, warmer mid-sheet, darker again at the trailing margin
+    ramp = node(m, "ShaderNodeValToRGB", (-1100, 400))
+    e = ramp.color_ramp.elements
+    e[0].position, e[0].color = 0.0, (0.045, 0.028, 0.024, 1)
+    e[1].position, e[1].color = 1.0, (0.06, 0.032, 0.026, 1)
+    mid = e.new(0.45)
+    mid.color = (0.16, 0.072, 0.045, 1)
+    mid2 = e.new(0.85)
+    mid2.color = (0.13, 0.060, 0.040, 1)
     link(m, sep.outputs["Y"], ramp.inputs["Fac"])
-    # aktinofibrils / veins: fine streaks running span-wise
-    wave = node(m, "ShaderNodeTexWave", (-800, 0))
-    wave.inputs["Scale"].default_value = 3.0
-    wave.inputs["Distortion"].default_value = 3.0
-    wave.inputs["Detail"].default_value = 4.0
-    comb = node(m, "ShaderNodeCombineXYZ", (-1000, 0))
-    link(m, sep.outputs["Y"], comb.inputs["X"])
-    link(m, sep.outputs["X"], comb.inputs["Y"])
-    link(m, comb.outputs["Vector"], wave.inputs["Vector"])
-    mix, ia, ib, mout = mix_rgb(m, "MULTIPLY", 0.35, (-500, 200))
-    link(m, ramp.outputs["Color"], ia)
-    link(m, wave.outputs["Color"], ib)
-    link(m, mout, b.inputs["Base Color"])
-    # slight translucency: mix with a translucent BSDF
-    tr = node(m, "ShaderNodeBsdfTranslucent", (-200, -300))
-    link(m, mout, tr.inputs["Color"])
-    ms = node(m, "ShaderNodeMixShader", (200, 0))
-    ms.inputs["Fac"].default_value = 0.3
+    # actinofibrils: very fine lines of constant span (u), slightly wavy
+    fib = node(m, "ShaderNodeTexWave", (-1100, 100))
+    fib.wave_type = "BANDS"
+    fib.bands_direction = "X"
+    fib.inputs["Scale"].default_value = 140.0
+    fib.inputs["Distortion"].default_value = 0.6
+    fib.inputs["Detail"].default_value = 1.0
+    comb = node(m, "ShaderNodeCombineXYZ", (-1250, 100))
+    link(m, sep.outputs["X"], comb.inputs["X"])
+    link(m, sep.outputs["Y"], comb.inputs["Y"])
+    link(m, comb.outputs["Vector"], fib.inputs["Vector"])
+    fr = node(m, "ShaderNodeMapRange", (-900, 100))
+    fr.inputs["To Min"].default_value = 0.72
+    fr.inputs["To Max"].default_value = 1.0
+    link(m, fib.outputs["Fac"], fr.inputs["Value"])
+    # veins: thin dark branching lines (ridged noise), sparse
+    vn = node(m, "ShaderNodeTexNoise", (-1100, -150))
+    vn.inputs["Scale"].default_value = 7.0
+    vn.inputs["Detail"].default_value = 3.0
+    link(m, rest, vn.inputs["Vector"])
+    vr = node(m, "ShaderNodeMapRange", (-900, -150))
+    vr.inputs["To Min"].default_value = 0.8
+    vr.inputs["To Max"].default_value = 1.0
+    vr.clamp = True
+    dist = node(m, "ShaderNodeMath", (-1000, -300))
+    dist.operation = "ABSOLUTE"
+    sub = node(m, "ShaderNodeMath", (-1050, -300))
+    sub.operation = "SUBTRACT"
+    link(m, vn.outputs["Fac"], sub.inputs[0])
+    sub.inputs[1].default_value = 0.5
+    link(m, sub.outputs[0], dist.inputs[0])
+    vr.inputs["From Min"].default_value = 0.0
+    vr.inputs["From Max"].default_value = 0.008
+    link(m, dist.outputs[0], vr.inputs["Value"])
+    # mottling
+    mo = node(m, "ShaderNodeTexNoise", (-1100, -450))
+    mo.inputs["Scale"].default_value = 3.0
+    mo.inputs["Detail"].default_value = 5.0
+    link(m, rest, mo.inputs["Vector"])
+    mr = node(m, "ShaderNodeMapRange", (-900, -450))
+    mr.inputs["To Min"].default_value = 0.8
+    mr.inputs["To Max"].default_value = 1.2
+    link(m, mo.outputs["Fac"], mr.inputs["Value"])
+    f1 = node(m, "ShaderNodeMath", (-700, 0))
+    f1.operation = "MULTIPLY"
+    link(m, fr.outputs["Result"], f1.inputs[0])
+    link(m, vr.outputs["Result"], f1.inputs[1])
+    f2 = node(m, "ShaderNodeMath", (-600, -100))
+    f2.operation = "MULTIPLY"
+    link(m, f1.outputs[0], f2.inputs[0])
+    link(m, mr.outputs["Result"], f2.inputs[1])
+    col = node(m, "ShaderNodeVectorMath", (-450, 300))
+    col.operation = "SCALE"
+    link(m, ramp.outputs["Color"], col.inputs[0])
+    link(m, f2.outputs[0], col.inputs["Scale"])
+    link(m, col.outputs["Vector"], b.inputs["Base Color"])
+    # backlit: translucent layer, warmer and brighter than the surface colour
+    warm = node(m, "ShaderNodeVectorMath", (-250, -250))
+    warm.operation = "MULTIPLY"
+    link(m, col.outputs["Vector"], warm.inputs[0])
+    warm.inputs[1].default_value = (2.6, 1.6, 1.2)
+    tr = node(m, "ShaderNodeBsdfTranslucent", (-50, -250))
+    link(m, warm.outputs["Vector"], tr.inputs["Color"])
+    ms = node(m, "ShaderNodeMixShader", (250, 0))
+    ms.inputs["Fac"].default_value = 0.4
     out = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
     link(m, b.outputs["BSDF"], ms.inputs[1])
     link(m, tr.outputs["BSDF"], ms.inputs[2])
     link(m, ms.outputs["Shader"], out.inputs["Surface"])
-    skin_bump(m, b, 260.0, 0.08)
+    # bump: the fibres + fine wrinkles
+    wr = node(m, "ShaderNodeTexNoise", (-900, -650))
+    wr.inputs["Scale"].default_value = 90.0
+    wr.inputs["Detail"].default_value = 4.0
+    link(m, rest, wr.inputs["Vector"])
+    hb = node(m, "ShaderNodeMath", (-650, -600))
+    hb.operation = "MULTIPLY_ADD"
+    link(m, fib.outputs["Fac"], hb.inputs[0])
+    hb.inputs[1].default_value = 0.5
+    link(m, wr.outputs["Fac"], hb.inputs[2])
+    bump = node(m, "ShaderNodeBump", (-400, -600))
+    bump.inputs["Strength"].default_value = 0.12
+    bump.inputs["Distance"].default_value = 0.0015
+    link(m, hb.outputs[0], bump.inputs["Height"])
+    link(m, bump.outputs["Normal"], b.inputs["Normal"])
     return m
 
 
-def mat_crest():
-    m = bpy.data.materials.new("Ptera_Crest")
-    b = principled(m)
-    b.inputs["Roughness"].default_value = 0.76
-    tc = node(m, "ShaderNodeTexCoord", (-1200, 200))
-    sep = node(m, "ShaderNodeSeparateXYZ", (-1000, 200))
-    link(m, tc.outputs["Object"], sep.inputs["Vector"])
-    mr = node(m, "ShaderNodeMapRange", (-800, 200))
-    mr.inputs["From Min"].default_value = 1.03
-    mr.inputs["From Max"].default_value = 0.43
-    link(m, sep.outputs["Y"], mr.inputs["Value"])
-    ramp = node(m, "ShaderNodeValToRGB", (-550, 200))
-    e = ramp.color_ramp.elements
-    e[0].position, e[0].color = 0.05, (0.40, 0.20, 0.10, 1)
-    e[1].position, e[1].color = 0.95, (0.16, 0.04, 0.03, 1)
-    tip = e.new(0.55)
-    tip.color = (0.50, 0.11, 0.05, 1)
-    link(m, mr.outputs["Result"], ramp.inputs["Fac"])
-    link(m, ramp.outputs["Color"], b.inputs["Base Color"])
-    skin_bump(m, b, 300.0, 0.12)
-    return m
-
-
-def mat_flat(name, color, rough, bump=True):
+def mat_flat(name, color, rough):
     m = bpy.data.materials.new(name)
     b = principled(m)
     b.inputs["Base Color"].default_value = color
     b.inputs["Roughness"].default_value = rough
-    if bump:
-        skin_bump(m, b, 500.0, 0.06)
     return m
 
 
 def mat_eye():
     m = bpy.data.materials.new("Ptera_Eye")
     b = principled(m)
-    b.inputs["Base Color"].default_value = (0.012, 0.010, 0.008, 1)
+    b.inputs["Base Color"].default_value = (0.07, 0.03, 0.008, 1)  # deep amber iris under a wet coat
     b.inputs["Roughness"].default_value = 0.04
     b.inputs["Coat Weight"].default_value = 1.0
     b.inputs["Coat Roughness"].default_value = 0.02
@@ -1218,7 +1434,7 @@ def build_studio(rig):
     sc.eevee.taa_render_samples = 48
     sc.eevee.use_shadows = True
     sc.view_settings.view_transform = "AgX"
-    sc.view_settings.exposure = -0.4
+    sc.view_settings.exposure = -1.0
     try:
         sc.view_settings.look = "AgX - Medium High Contrast"
     except TypeError as e:
@@ -1239,29 +1455,30 @@ def build():
         bpy.data.objects.remove(ob)
     sc = bpy.context.scene
     sc.render.fps = FPS
-    body = build_body()
+    # body: limb/spine skeleton (Skin) + muscle masses (metaballs) + beak + crest + hand digits, fused into one skin
+    core = build_body()
+    masses = build_masses()
     beak = loft("Beak", BEAK)
-    jaw = loft("Jaw", JAW)
     crest = loft("Crest", CREST, ring=14)
+    digits = build_digits()
+    body = fuse("Body", [core, masses, beak, crest, digits], voxel=0.0042, tris=12500)
+    jaw = loft("Jaw", JAW)
     eyes = [sphere("EyeL", EYE[0], EYE[1]), sphere("EyeR", mx(EYE[0]), EYE[1])]
     claws = build_claws()
-    digits = build_digits()
     memL, memR = build_membrane()
     bones = all_bones()
-    distance_weights(body, bones, exclude=("Jaw",) + tuple(f"Mem{s}{k}" for s in "LR" for k in range(1, 5)))
-    rigid(beak, lambda co: {"Head": 1.0})
-    rigid(crest, lambda co: {"Head": 1.0})
+
+    def head_rigid(co):  # beak and crest ride the skull rigidly (nearest-bone would hand the crest to the neck)
+        return {"Head": 1.0} if co.y > 1.07 or crest_mask(co) > 0.5 else None
+    distance_weights(body, bones, exclude=("Jaw",) + tuple(f"Mem{s}{k}" for s in "LR" for k in range(1, 5)),
+                     override=head_rigid)
     rigid(jaw, lambda co: {"Jaw": 1.0})
     for e in eyes:
         rigid(e, lambda co: {"Head": 1.0})
-    rigid(digits, lambda co: {"HandL" if co.x > 0 else "HandR": 1.0})
     rigid(claws, lambda co: {(("HandL" if co.x > 0 else "HandR") if co.y > 0.2 else ("FootL" if co.x > 0 else "FootR")): 1.0})
-    # countershading attribute (1 = back, 0 = belly) from the rest normals
-    mats = {"skin": mat_body(), "mem": mat_membrane(), "crest": mat_crest(),
-            "beak": mat_flat("Ptera_Beak", (0.62, 0.55, 0.42, 1), 0.75),
-            "claw": mat_flat("Ptera_Claw", (0.08, 0.07, 0.06, 1), 0.75, bump=False), "eye": mat_eye()}
-    parts = [(body, "skin"), (digits, "skin"), (beak, "beak"), (jaw, "beak"), (crest, "crest"), (claws, "claw"), (memL, "mem"),
-             (memR, "mem")] + [(e, "eye") for e in eyes]
+    mats = {"skin": mat_skin(), "mem": mat_membrane(), "claw": mat_flat("Ptera_Claw", (0.035, 0.03, 0.028, 1), 0.75),
+            "eye": mat_eye()}
+    parts = [(body, "skin"), (jaw, "skin"), (claws, "claw"), (memL, "mem"), (memR, "mem")] + [(e, "eye") for e in eyes]
     order = list(mats)
     for ob, key in parts:
         me = ob.data
@@ -1271,9 +1488,7 @@ def build():
         idx = order.index(key)
         for poly in me.polygons:
             poly.material_index = idx
-        a = me.attributes.new("shade", "FLOAT", "POINT")
-        for v in me.vertices:
-            a.data[v.index].value = max(0.0, min(1.0, 0.5 + 0.75 * v.normal.z)) if key == "skin" else 0.5
+        write_paint(ob)
         if "memuv" not in me.attributes:
             me.attributes.new("memuv", "FLOAT2", "POINT")
     with bpy.context.temp_override(active_object=body, object=body, selected_objects=[o for o, _ in parts],
@@ -1347,19 +1562,23 @@ def sheet():
     sc.frame_set(1)
     cam = bpy.data.objects["Cam"]
     bpy.data.objects["CamAim"].location = V((0, 0.55, 0.65))
-    views = {"front": V((0, 5.2, 0.9)), "side": V((5.2, 0.4, 0.75)), "three_quarter": V((3.7, 3.6, 1.6)),
-             "top": V((0.0, 0.2, 7.2))}
+    # (camera, aim, rig yaw): the front view turns the animal to face +X so the camera looks into the cyclorama
+    views = {"front": (V((5.2, 0, 0.9)), V((0.55, 0, 0.65)), -90), "side": (V((5.2, 0.4, 0.75)), V((0, 0.55, 0.65)), 0),
+             "three_quarter": (V((3.7, 3.6, 1.6)), V((0, 0.55, 0.65)), 0), "top": (V((0.0, 0.2, 8.6)), V(), 0)}
     out = os.path.join(HERE, "frames", "sheet")
     os.makedirs(out, exist_ok=True)
     track = cam.constraints[0]
-    for k, v in views.items():
+    for k, (v, aim, yaw) in views.items():
         cam.location = v
+        bpy.data.objects["CamAim"].location = aim
+        rig.rotation_euler = (0, 0, math.radians(yaw))
         top = k == "top"
         track.mute = top  # straight down with the head at the top of the frame (Track To would roll it)
         cam.rotation_euler = (0, 0, 0)
         sc.render.filepath = os.path.join(out, k + ".png")
         bpy.ops.render.render(write_still=True)
     # a flight view too (Glide frame), from above
+    rig.rotation_euler = (0, 0, 0)
     rig.animation_data.action = bpy.data.actions["Glide"]
     sc.frame_set(1)
     track.mute = True
