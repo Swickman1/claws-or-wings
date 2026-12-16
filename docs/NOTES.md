@@ -62,3 +62,12 @@
 - Draw order on the evolve screen: far hill 2, cards 3, head 6, tree line + near hill 7, fireflies 9. The trees
   stand in front of the cards on purpose (cards are dealt from behind them and sink behind them).
 - Phones: the title and clock share one row and sit right of centre, clear of the Roblox menu, chat and mic icons.
+
+## 2026-12-15: evolve screen over the live game (Preston: "no ai made background where you cant see whats going on")
+- The full-screen dusk backdrop (sky, moon, hills, tree line, fireflies, comet) is gone. `HudStyles.Dim` = one Deep
+  shade with a vertical transparency fade (`InterfaceConfig.Dim.Shade`), so the world reads behind the cards.
+  The cards keep their own dusk windows (the approved Dusk Camp look); only the screen behind them changed.
+- Added: an "Auto-pick" tag on the card the timer will choose (EvolveService takes `options[1]`), turning Berry and
+  counting down in the last `Late` seconds; cards ignore presses for `Evolve.Guard` s after opening (no picking
+  with the bite that filled the bar); number keys 1-3 with a key chip on each button for keyboard players; a
+  gamepad starts with the first card selected. Knobs: `InterfaceConfig.Evolve.Guard / Auto / Key`.
