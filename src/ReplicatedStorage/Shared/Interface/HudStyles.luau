@@ -154,7 +154,7 @@ function H.Button(kit, parent: Instance, w: number, h: number, at: UDim2, word: 
 	local b = kit:Box(parent, w, h, { pos = at, z = z, name = "Button" })
 	kit:Fill(b, w, h, C.SunShade, { pos = px(0, S.Drop.Button), corner = S.Button })
 	local face = kit:Fill(b, w, h, C.Sun, { corner = S.Button, z = 2 })
-	kit:Text(b, word, "Display", size, C.Bark, w - 28, h, { pos = px(14, 0), align = "Center", z = 3, fit = true })
+	kit:Text(b, word, "Display", size, C.Bark, w - 28, h, { pos = px(14, 0), align = "Center", z = 3 })
 	return function(on: boolean)
 		Kit.Tween(face, 0.15, { BackgroundColor3 = if on then C.SunLit else C.Sun })
 	end

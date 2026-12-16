@@ -143,7 +143,7 @@ function Kit:Img(parent: Instance, name: string, w: number, h: number, o: Opts?)
 	return i
 end
 
--- fit = shrinks to stay inside its box, never grows past px. stroke = an ink outline, only for words on busy art
+-- fit = shrinks to stay inside its box, never grows past px. Only for words whose length varies (names, lines): a fixed word uses a plain size. stroke = an ink outline, only for words on busy art
 function Kit:Text(parent: Instance, s: string, font: string, px: number, color: Color3, w: number, h: number, o: Opts?): TextLabel
 	local opts: Opts = o or {}
 	local t = Instance.new("TextLabel")
@@ -155,7 +155,7 @@ function Kit:Text(parent: Instance, s: string, font: string, px: number, color: 
 	if opts.fit then
 		t.TextScaled = true
 		local c = Instance.new("UITextSizeConstraint")
-		c.MaxTextSize = px
+		c.MaxTextSize = px -- real px: a UIScale does not shrink the cap, so fitted words draw bigger on a phone, on purpose
 		c.Parent = t
 	end
 	if opts.stroke then

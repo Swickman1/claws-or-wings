@@ -1,88 +1,70 @@
-# Claws or Wings: the look
+# Claws or Wings: the look ("Dusk Camp")
 
-Written 2026-12-15 by Rook after Preston's correction: "I didnt mean just copy hide and seeks style this game should
-have a completley unique simplistic wildlife look to it but the quality should match deadly hide and seek".
+Status: **in the game.** Preston picked mockup C on 2026-12-15 ("we like C but maybe spice it up a bit more make it
+even higher quality in game suprise me!"). Built into the live XP strip and evolve cards the same day; proof in
+`docs/proof/dusk-*`. The earlier proposals (A "park poster", B "paper cut") are in `docs/proof/look/` for the record.
 
-Status: **proposal, not approved.** Mockups in `docs/proof/look/` (A = recommended, B and C = alternatives). Numbers
-live in `src/ReplicatedStorage/Shared/Config/LookConfig.luau`; this file is the reasons.
+Numbers: `Shared/Config/LookConfig.luau` (palette, skies, type, shape, living sky) and `InterfaceConfig.luau`
+(sizes, timing). Drawing: `Shared/Interface/HudStyles.luau`. Art: `art/ui/make.py` (drawn by code, white, tinted).
 
 ## One rule
 
-**A park poster you can play: flat shapes, warm paper, colour from the land.**
-When a choice is unclear, pick the flatter, simpler, warmer option.
+**Evening at camp: night-blue panels, a dusk sky behind them, one warm light to press.**
+When a choice is unclear, pick the calmer shape and the warmer light.
 
 ## What we take from Deadly Hide and Seek, and what we do not
 
-| Take (the quality) | Leave (the look) |
-|---|---|
-| Built from scratch with a Kit builder, no UI pack template | Near-black ink shade between two thin rails (Fade 3) |
-| Every piece moves on a spring (`Mover`), interruptible | Kanit Heavy Italic |
-| One stage that scales; phones draw it bigger | Anime light: speed-line burst, boiling lines, comic dots |
-| A sound on every hover, click and pick | Posters falling into ink, cel-shaded icons |
-| Art bigger than its tile; few words, large | Role colours red / green / blue, drifting rarity gradients |
-| Config first; a yes on a mockup before live UI | Slam, flash and knock motion |
-
-Method reference: `<kit>/skills/roblox-craft/examples/dhs/UI.md` sections 1, 3, 4.9, 4.10.
+Take the method: own builder kit, a spring on every moving piece, one scaled stage, config first, a sound on every
+hover, click and pick, art bigger than its tile. Leave its look: ink rails, Kanit italic, anime light, comic dots,
+slam and flash motion. (Method: `<kit>/skills/roblox-craft/examples/dhs/UI.md`.)
 
 ## Principles (each with its test)
 
-1. **Flat.** No gradients, glow, blur, bevel, texture or text stroke. Depth comes only from overlap and one hard
-   offset shadow. Test: if a piece needs a gradient to read, its shape or colour is wrong.
-2. **Colour comes from the land.** Panels are always paper. The only strong colour on a screen is the scene of the
-   zone the animal lives in, plus one sun-yellow action. Test: cover the scenes and the screen should be cream,
-   brown and one yellow button.
-3. **Soft and alive.** Round corners, round type, slight tilt, things that grow, sway and settle. Nothing sharp,
-   slanted or flashing. Test: would this fit on a children's trail sign?
+1. **Flat shapes, lit by one warm light.** Panels are flat night blue on a hard offset shadow. The only soft light
+   is warm: lantern glow behind the animal, fireflies, the moon. Test: cover the glows and it is still readable.
+2. **The sky tells you who you are.** Every animal looks out of a window onto its own dusk: Land = a low sun over
+   high hills, Flying = a moon and clouds over a low horizon, Specialist = ember red. Test: you can tell Land from
+   Flying with the chip covered.
+3. **One Sun-yellow thing.** Sun is only what you press or watch (the button, stat fills, the clock moon). XP is
+   Leaf. Berry is danger only.
+4. **The night is alive, the panels are calm.** Stars twinkle, fireflies roam, clouds drift, cards rock on their
+   pins. Nothing flashes, slams or shakes.
 
-## Palette (roles, not decoration)
+## Palette (roles)
 
 | Name | RGB | Role |
 |---|---|---|
-| Paper | 246, 235, 211 | Every panel, card, pill and bar surface |
-| Paper shade | 234, 220, 189 | Empty tracks, dividers |
-| Bark | 59, 42, 32 | All text and icons on paper, stat fills. Never pure black |
-| Leaf | 93, 168, 58 | Progress, XP, Land, yes |
-| Sky | 79, 168, 216 | Flying, flight stamina |
-| Sun | 245, 185, 58 | The one thing to press or watch: main button, timer |
-| Berry | 217, 72, 59 | Danger only: low health, last 5 seconds, being hunted |
+| Night / NightLow | 34, 44, 62 / 26, 34, 50 | Every panel, card and pill (a little darker toward the bottom) |
+| Deep | 12, 16, 26 | Hard shadows, words on a bright chip |
+| Slate | 58, 73, 98 | Empty tracks |
+| Paper | 246, 235, 211 | All words on night |
+| Sun / SunLit / SunShade | 245, 185, 58 | The thing to press or watch; lit under the pointer; its hard shadow |
+| Bark | 59, 42, 32 | Words on Sun |
+| Leaf / LeafLit | 104, 184, 66 | XP, Land, a stat that got better |
+| Sky | 88, 176, 226 | Flying |
+| Ember | 255, 146, 72 | Specialist |
+| Berry | 232, 86, 70 | Danger only: the last 5 seconds, a stat that got worse |
+| Moon, Firefly | 255, 244, 214 / 255, 232, 128 | Moon and stars; fireflies |
 
-Colour pairs that fail for colour-blind players, and the backup: Leaf / Berry (Land and danger never differ by colour
-alone: Land has the paw icon, danger pulses and has an icon), Leaf / Sun (button vs progress differ by shape: button
-is a block, progress is a bar).
+Colour-blind backup: Land and Flying differ by icon (paw, wing) and by their sky; better and worse stats carry + and -.
 
-Zone scenes (sky, far hill, mid hill, near hill, sun): Meadow warm yellow and greens, Forest mint and deep teal-green,
-Peaks pale blue and slate, Badlands peach and rust. Values in `LookConfig.Zones`. A scene is three hill shapes and a
-sun disc; flyers get a low horizon with pill clouds, land animals get high hills.
+## Shape, type, motion
 
-## Shape
-
-- Panels: paper, corner 26 on cards, full pill on bars and chips, 12 px paper border around a scene window.
-- Shadow: the same shape in Bark at 28 %, moved straight down 6-9 px. No blur.
-- Cards tilt 1.2 degrees, alternating, like pinned posters. HUD pieces do not tilt.
-- The animal stands on the near hill and its head breaks out of the top of the scene window.
-- Icons: solid one-colour shapes (paw, wing), no outlines.
-
-## Type
-
-- Display: **FredokaOne**, upright, Bark on paper or Paper on colour. Names, titles, buttons, numbers.
-- Small lines: **Nunito** ExtraBold / Black. Stat labels, ability, food.
-- No stroke, no italics, no all-caps except the Land / Flying chip. Nothing under 15 px on desktop.
-
-## Motion (springs, but gentle)
-
-- Enter: grow up from the bottom edge with one soft overshoot, cards dealt 0.08 s apart.
-- Idle: cards sway +-0.6 degrees over ~4 s; the sun disc drifts; clouds slide.
-- Hover: lift 8 px and straighten to 0 degrees. Press: squash to 0.95.
-- Picked: the chosen card straightens and grows, the other sinks behind the hills. Leaves drift, no confetti, no flash.
-- XP: fill eases over 0.8 s; when full the bar hops once and the sun button pops.
-
-## Sound
-
-Soft and natural: wood taps, a leaf rustle, a short bird note on a pick. Owned audio only (`references/audio.md`).
+- Cards: corner 28, hard shadow 11 px down, resting 1 degree off straight (alternating), rocking 0.5 degrees.
+  Pills for bars, chips and the clock. A window (corner 18) onto the dusk; the animal's head breaks out of it.
+- Type: **FredokaOne** for names, titles, buttons and numbers; **Nunito ExtraBold** for labels. No italics, no
+  strokes (one exception: the floating "+N" over the 3D world).
+- Enter: dusk falls, the moon and hills rise, cards are dealt up from behind the tree line.
+- Hover: the card straightens and lifts, its lantern warms, the button brightens, a Sun outline appears.
+- Clock: a moon the night eats as the time runs out; red and ticking for the last 5 seconds.
+- Pick: lantern light blooms behind the card, a shooting star crosses, paw prints (land) or feathers (flyers) are
+  thrown with fireflies, the other cards sink behind the trees. No white flash, no confetti.
+- XP strip: a night pill; the animal looks out of a round dusk window; Leaf bar with a lit tip; every gain throws
+  fireflies and floats "+N"; a full bar says "Evolve!" in Sun and hops once.
 
 ## Open
 
-- Animal card art still has the thick navy outline from the first sheet. It reads on paper, but a flatter redraw
-  (no outline, two flat tones) would match better. Decide after the look is approved.
-- 3D world art direction (Forge's models, lighting, sky) is not covered here yet; the same palette should drive it.
-- Phone mock is a straight scale-down; the real build draws the stage bigger on phones (DHS rule 1.2).
+- Animal card art still has the navy outline from the first sheet; it sits well on the dusk windows. Owl, Boar and
+  tiers 5-6 have no art (their windows are empty).
+- The 3D world (lighting, sky, Forge's models) should follow the same dusk palette; not started.
+- Sounds are the earlier picks (chime, bloop, power-up). Camp sounds (wood taps, a cricket, an owl note) not sourced.

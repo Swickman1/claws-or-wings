@@ -38,3 +38,27 @@
 - The from-scratch UI lab (other run, master 566b544, `uilab/`) keeps every look decision in `Interface/HudStyles` +
   `InterfaceConfig`; once a look is approved, point those at `LookConfig` and delete the anime pieces in `art/ui`.
 - Open: redraw animal card art without the navy outline? 3D world art direction from the same palette.
+
+## 2026-12-15: "Dusk Camp" is the look, and it is in the game
+- Preston: "we like C but maybe spice it up a bit more make it even higher quality in game suprise me!" Built it:
+  `LookConfig` (palette, skies, type, shape), `InterfaceConfig` (sizes), `Interface/HudStyles` (Panel, Scene, Chip,
+  Button, Bar, Clock, Backdrop, Twinkles, Fireflies, Sway, Title), `Interface/Look` (XP strip), `Interface/Evolve`.
+  Art in `art/ui/make.py` -> `art/ui/out` -> `Interface/Art.luau` (uploaded under 409532794; loads in the place).
+  The anime pictures are gone from disk and from `Art.luau`. Bible: `docs/ART_BIBLE.md`. Proof: `docs/proof/dusk-*`.
+- Pushed to "fly or die" by name (7 scripts: Interface/Kit, Look, Evolve, HudStyles, Art, InterfaceConfig,
+  LookConfig). Tested in a playtest: gains, full bar, 2 cards on desktop and iPhone 13, 3 cards on iPhone 13, hover,
+  a real click and a real tap picking, the timer running out (server picks). Not tested: gamepad, a real phone,
+  sound by ear.
+- `uilab/` is now STALE (the Hide and Seek skin). `src/` is the truth; delete `uilab/` once nobody needs the history.
+
+## Gotchas (2026-12-15)
+- `HttpEnabled` in this place is off. The `robloxstudio` MCP cannot toggle it ("lacking capability LocalUser") and
+  the `Roblox_Studio` MCP cannot reach 127.0.0.1 ("not in the Assistant HTTP allowlist"). Push = toggle it on with
+  `Roblox_Studio execute_luau`, run push.lua with `robloxstudio execute_luau`, toggle it off again.
+- `UITextSizeConstraint.MaxTextSize` is real px: a UIScale above it does not shrink the cap. Fitted words draw
+  bigger on a phone's smaller stage. Use `fit` only for words whose length varies; fixed words get a plain size.
+- Only a CanvasGroup cuts its children to round corners (the card's dusk window). A UIGradient on the CanvasGroup
+  itself would tint every child, so the sky is a child frame.
+- Draw order on the evolve screen: far hill 2, cards 3, head 6, tree line + near hill 7, fireflies 9. The trees
+  stand in front of the cards on purpose (cards are dealt from behind them and sink behind them).
+- Phones: the title and clock share one row and sit right of centre, clear of the Roblox menu, chat and mic icons.

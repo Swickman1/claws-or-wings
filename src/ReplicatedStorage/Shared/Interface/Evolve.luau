@@ -88,7 +88,7 @@ function E:Evolve(options, current, left: number, seconds: number)
 		kit:Text(card, animal.ability, "Display", self:Small(G.Ability.Size), C.Paper, K.W - 2 * G.Ability.X, G.Ability.High, { pos = px(G.Ability.X, G.Ability.Y), z = 8, fit = true, name = "Ability" })
 		kit:Text(card, string.format(G.Eats.Word, string.lower(animal.eats)), "Small", self:Small(G.Eats.Size), C.Paper, K.W - 2 * G.Eats.X, G.Eats.High,
 			{ pos = px(G.Eats.X, G.Eats.Y), z = 8, fit = true, tr = G.Eats.Tr, name = "Eats" })
-		local lit = Styles.Button(kit, card, K.W - 2 * G.Button.X, G.Button.H, px(G.Button.X, G.Button.Y), string.format(G.Button.Word, animal.name), G.Button.Size, 8)
+		local lit = Styles.Button(kit, card, K.W - 2 * G.Button.X, G.Button.H, px(G.Button.X, G.Button.Y), string.format(G.Button.Word, animal.name), self:Small(G.Button.Size), 8)
 		local edge = Instance.new("UIStroke")
 		edge.Color, edge.Thickness, edge.Transparency, edge.Parent = C.Sun, G.Edge.Thick, 1, kit:Box(card, 0, 0, { size = FULL, corner = S.Card, z = 10, name = "Edge" })
 

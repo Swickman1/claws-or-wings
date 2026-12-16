@@ -53,13 +53,13 @@ LookConfig.Shape = { -- px on the reference stage
 	Card = 28, Scene = 18, Button = 16, -- corner sizes
 	Drop = { Card = 11, Pill = 6, Button = 6 }, -- how far the hard shadow sits under its piece
 	DropTr = 0.5,
-	Tilt = 1.3, -- degrees a card rests at, alternating sign
-	Sway = { Degrees = 0.7, Seconds = 3.6 },
+	Tilt = 1, -- degrees a card rests at, alternating sign
+	Sway = { Degrees = 0.5, Seconds = 3.6 },
 }
 
 LookConfig.Sky = { -- the living parts
 	Twinkle = { Dim = 0.82, Bright = 0.1, Seconds = { 0.9, 2.4 } },
-	Firefly = { Size = { 14, 34 }, Roam = 90, Seconds = { 2.4, 5 }, Dim = 0.9, Bright = 0.15, Blink = { 0.7, 1.8 } },
+	Firefly = { Size = { 16, 40 }, Roam = 90, Seconds = { 2.4, 5 }, Dim = 0.92, Bright = 0.05, Blink = { 0.7, 1.8 } },
 	Cloud = { Seconds = 14, Tr = 0.25 },
 }
 
