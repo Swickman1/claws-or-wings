@@ -1,5 +1,8 @@
 # UI lab: the game's own interface (no UI pack)
 
+> **STALE since 2026-12-15.** The interface lives in `src/` and wears the "Dusk Camp" look (`docs/ART_BIBLE.md`). This
+> folder still holds the first, Hide and Seek-skinned version; do not copy from it.
+
 > **The skin in the shots is NOT the game's look.** Preston, 2026-12-15 (Relay 2794): "I didnt mean just copy hide and seeks
 > style this game should have a completley unique simplistic wildlife look to it but the quality should match deadly hide
 > and seek". Keep the method (Kit, springs, stage, config first, sounds, phone rules). The Hide and Seek skin (ink

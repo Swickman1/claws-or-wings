@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local AnimalConfig = require(ReplicatedStorage.Shared.Config.AnimalConfig)
+local InterfaceConfig = require(ReplicatedStorage.Shared.Config.InterfaceConfig)
 local Config = require(ReplicatedStorage.Shared.Config.EvolveConfig)
 local XpBarConfig = require(ReplicatedStorage.Shared.Config.XpBarConfig)
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
@@ -63,8 +64,13 @@ local function open(payload)
 end
 
 function EvolveController.Start()
+	if InterfaceConfig.NewUI then -- the game's own interface (InterfaceController) draws this instead
+		return
+	end
 	view = EvolveView.new({ Pick = pick, Sound = SoundController.Play })
+	-- taste-ok: one-client-connect never runs with InterfaceController: Start returns above while InterfaceConfig.NewUI
 	Net.Get("EvolveOffer"):Connect(open)
+	-- taste-ok: one-client-connect never runs with InterfaceController: Start returns above while InterfaceConfig.NewUI
 	Net.Get("EvolveDone"):Connect(function(payload)
 		if offer then -- the server chose (time ran out): show that card as the pick
 			view:Pick(payload.To)
