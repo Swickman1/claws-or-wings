@@ -7,7 +7,9 @@
 	  H.Scene(kit, parent, w, h, at, role, z)          a card's window onto its dusk; returns the window, lit(on)
 	  H.Chip(kit, parent, role, at, C, z)              the LAND / FLYING pill, right-anchored
 	  H.Button(kit, parent, w, h, at, word, size, z, key?)  the Sun block (key = its keyboard chip); returns lit(on)
-	  H.Bar(kit, parent, w, h, at, color, lit)         a progress bar; returns its fill: its X scale is how full it is
+	  H.Bar(kit, parent, w, h, at, color, lit)         a progress bar; returns its fill (X scale = how full) and paint(c, lit)
+	  H.Falling(kit, parent, size, at, color, ...)     a down chevron bobbing downward (stamina running low)
+	  H.PadButton(parent, size, at, turned, name)      a touch action button in Roblox's jump button art
 	  H.Clock(kit, parent, at)                         the moon clock; returns { Holder, Num, Set(share), Late() }
 	  H.Dim(kit, root)                                 a plain dim over the live game; returns { Flare, Leave }
 	  H.Title(kit, parent, s, size, w, h, at, drop, z) words on the open sky
@@ -167,15 +169,54 @@ function H.Button(kit, parent: Instance, w: number, h: number, at: UDim2, word: 
 	end
 end
 
--- a pill track; the fill is a window sliding open over a full pill, with a bright line and a light at its tip
-function H.Bar(kit, parent: Instance, w: number, h: number, at: UDim2, color: Color3, lit: Color3): Frame
+-- a pill track; the fill is a window sliding open over a full pill, with a bright line and a light at its tip.
+-- Returns its fill (its X scale is how full it is) and paint(color, lit), which recolours it
+function H.Bar(kit, parent: Instance, w: number, h: number, at: UDim2, color: Color3, lit: Color3): (Frame, (Color3, Color3) -> ())
 	local track = kit:Fill(parent, w, h, C.Slate, { pos = at, corner = 0, z = 5, name = "Bar" })
 	local fill = kit:Box(track, 0, 0, { size = UDim2.fromScale(0, 1), clip = true, z = 2, name = "Fill" })
-	local paint = kit:Fill(fill, w, h, color, { corner = 0 })
-	kit:Fill(paint, w - h, math.max(2, h * 0.22), lit, { pos = px(h / 2, h * 0.2), corner = 0, tr = 0.3 })
+	local face = kit:Fill(fill, w, h, color, { corner = 0 })
+	local shine = kit:Fill(face, w - h, math.max(2, h * 0.22), lit, { pos = px(h / 2, h * 0.2), corner = 0, tr = 0.3 })
 	local tip = kit:Img(fill, "glow", h * 3, h * 3, { pos = UDim2.fromScale(1, 0.5), anchor = MID, color = lit, tr = 0.1, z = 3, name = "Tip" })
 	loop(tip, 0.9, { ImageTransparency = 0.55 })
-	return fill
+	return fill, function(c: Color3, l: Color3)
+		face.BackgroundColor3, shine.BackgroundColor3, tip.ImageColor3 = c, l, l
+	end
+end
+
+-- a falling arrow: a chevron pointing down, bobbing downward for ever. Returns its holder
+function H.Falling(kit, parent: Instance, size: number, at: UDim2, color: Color3, bob: number, seconds: number, z: number): Frame
+	local holder = kit:Box(parent, size, size, { pos = at, anchor = MID, z = z, name = "Falling" })
+	local thick = math.max(3, size * 0.24)
+	for _, side in { -1, 1 } do
+		kit:Fill(holder, size * 0.62, thick, color, { pos = UDim2.new(0.5, side * size * 0.19, 0.5, 0), anchor = MID, rot = side * -42, corner = 0, z = z })
+	end
+	loop(holder, seconds, { Position = at + px(0, bob) })
+	return holder
+end
+
+-- a touch action button: Roblox's own jump button art (Preston's taste), turned over for Down. Returns the button
+function H.PadButton(parent: Instance, size: number, at: UDim2, turned: boolean, name: string): ImageButton
+	local P = Config.Flight.Pad
+	local b = Instance.new("ImageButton")
+	b.Name, b.BackgroundTransparency, b.Image, b.AutoButtonColor = name, 1, P.Art, false
+	b.ImageRectOffset, b.ImageRectSize = P.Rest, P.Cell
+	b.Size, b.Position, b.AnchorPoint, b.Rotation = UDim2.fromOffset(size, size), at, MID, if turned then 180 else 0
+	b:SetAttribute("Feel", true) -- SoundController's button audit leaves it alone: it is a control, not a menu button
+	local function held(on: boolean)
+		b.ImageRectOffset = if on then P.Held else P.Rest
+	end
+	b.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			held(true)
+		end
+	end)
+	b.InputEnded:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+			held(false)
+		end
+	end)
+	b.Parent = parent
+	return b
 end
 
 -- the moon clock: a pill with a Sun moon that the night eats as the time runs out

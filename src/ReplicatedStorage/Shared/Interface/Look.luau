@@ -6,6 +6,7 @@
 	  look:Xp(xp, goal, gain)              fills the bar; goal 0 = top tier ("Max"); gain > 0 floats "+N"
 	  look:Stow(on)                        the strip leaves / returns (the evolve screen owns the screen)
 	  look:Evolve / Clock / Picked         the evolve choice (Interface/Evolve)
+	  look:Stamina / BuildPad / ShowPad    the flying animals' stamina pill and touch pad (Interface/Flight)
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -13,6 +14,7 @@ local Config = require(ReplicatedStorage.Shared.Config.InterfaceConfig)
 local LookConfig = require(ReplicatedStorage.Shared.Config.LookConfig)
 local Art = require(script.Parent.Art)
 local Evolve = require(script.Parent.Evolve)
+local Flight = require(script.Parent.Flight)
 local Kit = require(script.Parent.Kit)
 local Styles = require(script.Parent.HudStyles)
 
@@ -22,8 +24,10 @@ local C, S = LookConfig.Color, LookConfig.Shape
 
 local Look = {}
 Look.__index = Look
-for name, method in Evolve do
-	Look[name] = method
+for _, part in { Evolve, Flight } do
+	for name, method in part do
+		Look[name] = method
+	end
 end
 
 function Look.new(host, layer: Frame)

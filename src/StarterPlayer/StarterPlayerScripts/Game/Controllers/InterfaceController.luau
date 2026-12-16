@@ -6,6 +6,9 @@
 	  XP strip   player attributes Animal / EvoXp / EvoNeed (InterfaceConfig.Attributes) -> look:Animal, look:Xp
 	  evolve     EvolveOffer -> look:Evolve; a click -> EvolveChoose; EvolveDone (the server chose: time ran out) ->
 	             look:Picked. While the choice is open the touch controls and top bar buttons are away (Alone).
+	  flight     FlightController.State -> look:Stamina (the pill over the XP strip) and look:ShowPad; the pad lives in
+	             its own ScreenGui "FlightPad" on the device safe area, in real px, and FlightController.Pad binds its
+	             buttons to the Up / Down actions
 	Does nothing while InterfaceConfig.NewUI is false (the old pack screens run instead).
 ]]
 local ContentProvider = game:GetService("ContentProvider")
@@ -23,6 +26,7 @@ local Kit = require(ReplicatedStorage.Shared.Interface.Kit)
 local Look = require(ReplicatedStorage.Shared.Interface.Look)
 local Net = require(ReplicatedStorage.Shared.Modules.Net)
 local Scheduler = require(ReplicatedStorage.Shared.Modules.Scheduler)
+local FlightController = require(script.Parent.FlightController)
 local SoundController = require(script.Parent.SoundController)
 
 local InterfaceController = {}
@@ -155,6 +159,17 @@ function InterfaceController.Start()
 		end
 	end)
 	Net.Get("EvolveReady"):Fire({})
+
+	local pad = Instance.new("ScreenGui")
+	pad.Name, pad.ResetOnSpawn, pad.DisplayOrder = "FlightPad", false, Config.Order
+	pad.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
+	pad.Parent = player.PlayerGui
+	FlightController.Pad(look:BuildPad(pad))
+	Scheduler.Bind("InterfaceFlight", "Gui", function()
+		local state = FlightController.State
+		look:Stamina(state.Bird, state.Flying, state.Stamina)
+		look:ShowPad(state.Bird)
+	end)
 
 	-- every picture is downloaded before its first draw
 	local pictures = {}

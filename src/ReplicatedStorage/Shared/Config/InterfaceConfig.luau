@@ -44,6 +44,29 @@ return {
 		Sparks = { Count = 3, Size = 22, Reach = 46, Time = 0.6 }, -- fireflies thrown from the bar's tip on a gain
 	},
 
+	-- Flying animals (FlightController.State, FlightConfig): the stamina pill over the XP strip and the touch Up / Down pad
+	Flight = {
+		-- the pill: centred, Above px over the XP strip's top; Hide = how far it drops (and fades) while you walk
+		Pill = { W = 268, H = 38, Above = 14, Hide = 60, Freq = 3.6, Damp = 0.7 },
+		Icon = { X = 25, Size = 26 }, -- the feather; at Low or less it turns into the falling arrow
+		Bar = { X = 48, W = 160, H = 12, Freq = 6, Damp = 1 }, -- Codex's flight spec: a 160 x 12 bar
+		Mark = { W = 4, Over = 10 }, -- the relaunch tick at FlightConfig.LaunchMin: Over = px taller than the bar
+		Num = { Right = 14, W = 50, Size = 16 }, -- "64%", right-aligned in the pill (16 px by the spec)
+		Arrow = { Size = 22, Bob = 5, Seconds = 0.4 },
+		Empty = { Kick = { X = 9 } }, -- the pill shakes once when it runs dry
+		-- the pad, in REAL px on the device safe area: Roblox's own jump button art and size (Preston's taste: touch
+		-- action buttons are the real jump button with their own glyph). Down sits where the jump button sits (birds
+		-- cannot jump, so Roblox hides its button), Up stacks above it. Small = a screen whose short side <= SmallAt
+		Pad = {
+			SmallAt = 500,
+			Small = { Size = 70, Right = 60, Bottom = 55, Gap = 10 }, -- Right / Bottom = px from the safe edge to Down's centre
+			Large = { Size = 120, Right = 110, Bottom = 150, Gap = 14 },
+			-- taste-ok: no-builtin-textures touch action buttons ARE Roblox's real jump button art (taste.md, RM 2026-10-31)
+			Art = "rbxasset://textures/ui/Input/TouchControlsSheetV2.png",
+			Rest = Vector2.new(1, 146), Held = Vector2.new(146, 146), Cell = Vector2.new(144, 144), -- the jump cell; Down = it turned over
+		},
+	},
+
 	-- The evolve choice: a row of camp cards under a moon that wanes with the time
 	Evolve = {
 		Title = { Word = "Pick your next animal", Y = 26, W = 700, H = 52, Size = 42, Drop = 4, Enter = -170 },
