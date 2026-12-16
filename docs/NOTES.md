@@ -27,3 +27,14 @@
 - Atlas's `GrowConfig` in Studio had no `Tiers` when I tested (GrowService never mirrored EvoXp), so the videos
   drive `EvoXp` / `ReadyToEvolve` by hand from the server.
 - Next: Animal Index screen; remove the kit Inventory topbar button; themed music.
+
+## 2026-12-15: the look (Preston's correction)
+- Preston: "I didnt mean just copy hide and seeks style this game should have a completley unique simplistic wildlife
+  look to it but the quality should match deadly hide and seek". DHS = the METHOD and quality bar (Kit, Mover, stage,
+  sound, no pack template), never its look (ink rails, Kanit italic, anime light).
+- Proposed look "park poster": `docs/ART_BIBLE.md`, numbers in `Shared/Config/LookConfig.luau`, mockups
+  `docs/proof/look/look-a-*.png` (recommended), `look-b.png`, `look-c.png`; source `mock.html` (render with headless Chrome).
+  NOT approved yet. Nothing is in Studio.
+- The from-scratch UI lab (other run, master 566b544, `uilab/`) keeps every look decision in `Interface/HudStyles` +
+  `InterfaceConfig`; once a look is approved, point those at `LookConfig` and delete the anime pieces in `art/ui`.
+- Open: redraw animal card art without the navy outline? 3D world art direction from the same palette.
