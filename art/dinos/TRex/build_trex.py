@@ -203,8 +203,8 @@ SKULL = [
     (4.85, 3.93, 0.33, 0.42), (5.15, 3.87, 0.28, 0.36), (5.36, 3.81, 0.21, 0.28), (5.47, 3.78, 0.09, 0.13),
 ]
 JAW = [
-    (3.5, 3.44, 0.52, 0.25), (3.85, 3.41, 0.55, 0.28), (4.2, 3.42, 0.47, 0.25), (4.6, 3.45, 0.37, 0.21),
-    (4.95, 3.49, 0.3, 0.17), (5.24, 3.52, 0.21, 0.13), (5.39, 3.54, 0.1, 0.08),
+    (3.5, 3.46, 0.4, 0.23), (3.85, 3.44, 0.4, 0.25), (4.2, 3.45, 0.33, 0.22), (4.6, 3.48, 0.26, 0.19),
+    (4.95, 3.51, 0.21, 0.16), (5.24, 3.53, 0.16, 0.12), (5.39, 3.55, 0.08, 0.07),
 ]
 HINGE = V(0, 3.62, 3.56)
 
@@ -233,7 +233,9 @@ def skull_x(y, z):
 
 
 _EY, _EZ = 3.99, 4.3
-EYE = lambda s: V(s * (skull_x(_EY, _EZ) - 0.035), _EY, _EZ)  # the eyeball bulges out of the skull side, under the brow
+EYE = lambda s: V(s * (skull_x(_EY, _EZ) - 0.03), _EY, _EZ)
+EYE_R = 0.088
+EYE_OUT = 55  # degrees the gaze turns out from straight ahead, so the iris reads from the side  # the eyeball bulges out of the skull side, under the brow
 
 
 def interp(table, y):
@@ -275,13 +277,14 @@ def toes(s):
 
 def arm_pts(s):
     return [(V(s * 0.58, 1.72, 2.85), 0.15, 0.16), (V(s * 0.66, 1.9, 2.6), 0.12, 0.13), (V(s * 0.72, 2.07, 2.35), 0.085, 0.09),
-            (V(s * 0.7, 2.3, 2.4), 0.07, 0.07), (V(s * 0.67, 2.48, 2.44), 0.06, 0.055)]
+            (V(s * 0.7, 2.3, 2.4), 0.08, 0.075), (V(s * 0.67, 2.48, 2.44), 0.07, 0.065)]
 
 
 def fingers(s):
     w = V(s * 0.67, 2.48, 2.44)
-    return [([(w, 0.045, 0.04), (V(s * 0.63, 2.62, 2.4), 0.032, 0.03)], V(s * 0.62, 2.72, 2.33)),
-            ([(w, 0.045, 0.04), (V(s * 0.72, 2.61, 2.39), 0.03, 0.028)], V(s * 0.73, 2.7, 2.32))]
+    # thick enough to survive the 5 cm voxel cage, or the claws float off the hand
+    return [([(w, 0.06, 0.055), (V(s * 0.63, 2.62, 2.4), 0.05, 0.046)], V(s * 0.62, 2.74, 2.33)),
+            ([(w, 0.06, 0.055), (V(s * 0.73, 2.61, 2.39), 0.048, 0.045)], V(s * 0.74, 2.72, 2.32))]
 
 
 def on_back(y, x_off, sink=0.03):
@@ -309,7 +312,7 @@ for s in (1, -1):
     parts += [
         # skull: jaw muscles behind the eye, brow + postorbital boss over it, lacrimal ridge in front, cheek (jugal)
         blob("Jowl", V(s * 0.46, 3.6, 4.02), (0.14, 0.32, 0.3)),
-        blob("Brow", e + V(-s * 0.03, -0.02, 0.13), (0.11, 0.24, 0.07), (0.12, 0, 0)),
+        blob("Brow", e + V(-s * 0.01, -0.02, 0.115), (0.11, 0.24, 0.065), (0.12, 0, 0)),
         blob("Postorbital", e + V(-s * 0.05, -0.17, 0.13), (0.09, 0.1, 0.09)),
         blob("Lacrimal", V(s * 0.29, 4.24, 4.44), (0.09, 0.2, 0.07), (0.1, 0, 0)),
         blob("Cheek", V(s * 0.52, 3.75, 3.86), (0.13, 0.36, 0.19)),
@@ -327,9 +330,10 @@ for s in (1, -1):
     # eyelid rim: a ring of small blobs round the socket
     for k in range(12):
         a = 2 * math.pi * k / 12
-        off = V(0, math.cos(a), math.sin(a)) * 0.095
-        off.rotate(Euler((0, 0, -math.radians(28) * s)))
-        parts.append(blob("Lid", e + off + V(-s * 0.01, 0, 0), (0.035, 0.035, 0.03)))
+        # a rim round the visible front of the eyeball: ring perpendicular to the gaze (eye local +Y)
+        off = V(math.cos(a) * (EYE_R + 0.012), EYE_R * 0.45, math.sin(a) * (EYE_R + 0.012))
+        off.rotate(Euler((0, 0, -math.radians(EYE_OUT) * s)))
+        parts.append(blob("Lid", e + off, (0.03, 0.03, 0.026)))
     # rugose bumps along the snout top and over the eye
     for k in range(26):
         y = rng.uniform(4.05, 5.2)
@@ -348,9 +352,9 @@ hi = join(parts, "TRexBodyHi")
 remesh(hi, VOXEL, 8)
 
 jaw_hi = join([loft("Jaw", [(V(0, y, z), w, h) for y, z, w, h in JAW], ring=36, prof=jaw_prof)] +
-              [blob("LipL", V(s * jaw_at(y)[1] * 0.7, y, jaw_at(y)[0] + jaw_at(y)[2] * 0.78), (0.045, 0.12, 0.05))
+              [blob("LipL", V(s * jaw_at(y)[1] * 0.6, y, jaw_at(y)[0] + jaw_at(y)[2] * 0.8), (0.035, 0.12, 0.04))
                for s in (1, -1) for y in np.arange(3.9, 5.3, 0.1)] +
-              [blob("Chin", V(0, 4.15, 3.27), (0.22, 0.5, 0.09))], "TRexJawHi")
+              [blob("Chin", V(0, 4.15, 3.3), (0.2, 0.5, 0.07))], "TRexJawHi")
 remesh(jaw_hi, VOXEL * 0.8, 6)
 
 
@@ -449,7 +453,7 @@ for s in (1, -1):
     while y < 5.3:
         zc, w, h = skull_at(y)
         ln = 0.1 + 0.08 * math.sin(math.pi * min((y - 3.98) / 1.1, 1.0)) * (0.7 + 0.3 * ((i * 5 + (s > 0)) % 3) / 2)
-        base = V(s * w * 0.74, y, zc - h * 0.56)
+        base = V(s * w * 0.66, y, zc - h * 0.68)
         teeth_up.append(cone("ToothU", base, base + V(s * 0.012, -0.03, -ln), 0.04 + 0.01 * (ln > 0.15), bend=0.02,
                              bend_dir=V(0, 1, 0)))
         y += 0.115 + 0.015 * ((i * 3) % 2)
@@ -469,7 +473,7 @@ claws = join(claws_obs, "Claws")
 eyes = []
 for s in (1, -1):
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=20, radius=0.075)
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=20, radius=EYE_R)
     me = bpy.data.meshes.new("Eye")
     bm.to_mesh(me)
     bm.free()
@@ -477,7 +481,7 @@ for s in (1, -1):
         p.use_smooth = True
     e = link(bpy.data.objects.new("Eye" + ("R" if s > 0 else "L"), me))
     e.location = EYE(s)
-    e.rotation_euler = (math.radians(-6), 0, math.radians(-28 * s))  # local +Y = gaze: forward, 28 deg out
+    e.rotation_euler = (math.radians(-6), 0, math.radians(-EYE_OUT * s))  # local +Y = gaze
     eyes.append(e)
 
 # ------------------------------------------------------------------ paint: Rook's lightkit painter (AO + tonal ramp) + dino markings
@@ -506,7 +510,7 @@ def cells(P, freq, seed):
 
 def scale_relief(P, N):
     """height 0..1: small pebbly scales everywhere, bigger plates on the back and snout, keratin plates on the feet"""
-    f1, f2 = cells(P, (26.0 + 14.0 * smooth(3.3, 3.8, P[:, 1]))[:, None], 31)
+    f1, f2 = cells(P, (26.0 + 28.0 * smooth(3.3, 3.8, P[:, 1]))[:, None], 31)
     small = smooth(0.0, 0.35, f2 - f1)                       # 1 inside a scale, 0 in the crevice
     small = small * (0.85 + 0.15 * smooth(0.5, 0.0, f1))
     g1, g2 = cells(P, 9.0, 32)
@@ -610,7 +614,7 @@ def skin_material(name, col_img, hgt_img):
     hi_.image.colorspace_settings.name = "Non-Color"
     L(ci.outputs["Color"], bsdf.inputs["Base Color"])
     b1 = nt.nodes.new("ShaderNodeBump")
-    b1.inputs["Strength"].default_value = 0.75
+    b1.inputs["Strength"].default_value = 0.55
     b1.inputs["Distance"].default_value = 0.012
     L(hi_.outputs["Color"], b1.inputs["Height"])
     noi = nt.nodes.new("ShaderNodeTexNoise")
@@ -653,18 +657,20 @@ def eye_material():
     L(tc.outputs["Object"], sep.inputs[0])
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     mr = nt.nodes.new("ShaderNodeMapRange")
-    mr.inputs["From Min"].default_value = -0.075
-    mr.inputs["From Max"].default_value = 0.075
+    mr.inputs["From Min"].default_value = -EYE_R
+    mr.inputs["From Max"].default_value = EYE_R
     L(sep.outputs["Y"], mr.inputs["Value"])
     L(mr.outputs[0], ramp.inputs["Fac"])
     els = ramp.color_ramp.elements
     els[0].position = 0.0
     els[0].color = (0.02, 0.015, 0.01, 1)
-    els[1].position = 0.84
-    els[1].color = (0.42, 0.24, 0.04, 1)
-    e = els.new(0.95)
-    e.color = (0.78, 0.5, 0.1, 1)
-    e2 = els.new(0.962)
+    els[1].position = 0.55
+    els[1].color = (0.05, 0.03, 0.01, 1)
+    e = els.new(0.72)
+    e.color = (0.3, 0.14, 0.02, 1)
+    e3 = els.new(0.86)
+    e3.color = (0.5, 0.28, 0.05, 1)
+    e2 = els.new(0.9)
     e2.color = (0.01, 0.01, 0.01, 1)
     els[-1].position = 1.0
     els[-1].color = (0.0, 0.0, 0.0, 1)
@@ -685,7 +691,7 @@ for ob, sign in ((body, -1), (jaw, 1)):
     me = ob.data
     for p in me.polygons:
         c = p.center
-        if c.y < 3.55 or c.y > 5.42:
+        if c.y < 3.55 or c.y > 5.2:
             continue
         zc, w, h = (skull_at if sign < 0 else jaw_at)(min(max(c.y, 3.4), 5.4))
         if p.normal.z * sign > 0.5 and abs(c.x) < w * 0.66 and (c.z < zc if sign < 0 else c.z > zc):
