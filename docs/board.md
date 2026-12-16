@@ -25,5 +25,5 @@ Image ids: `art/animals/uploads.json`. Importer: `tools/import_animals.luau` (UV
 
 | Dino | Owner | Status |
 |---|---|---|
-| Pteranodon | Rook | Rebuilt semi-realistic after Chandler's rejection (muscle masses fused into one skin, painted rest-pose colour, fibre membrane); 8 clips + sheet in `art/dinos/Pteranodon/`; waiting on Chandler's look approval before any Roblox import |
+| Pteranodon | Rook | Rebuild 3 (relay/681): ground clipping fixed (membrane root on the thigh, inner chords track the knee, landing folds in the air), concept palette, skin folds + fur, ray-traced studio; 8 clips + sheet re-rendered in `art/dinos/Pteranodon/`; waiting on Chandler's look approval before any Roblox import |
 | T-Rex | Atlas | Rebuilding semi-realistic (Chandler's rejection) |

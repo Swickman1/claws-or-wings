@@ -325,3 +325,26 @@ Full notes and playtest results are in `docs/GAMEPLAY.md`.
   - A mirror helper has to handle names ending in L (`Aim_FingerL`). A missed one makes both wings aim at one target.
   - A folded membrane won't collapse with arm bones alone. Chord bones along the finger, swung in line with it, gather
     the sheet. Past the last chord, hand the weight back to the finger, or the tip swings out like a flag.
+
+- 2026-12-16, Chandler on rebuild 2: "the models look like shit they look lazy and the animations have a lot of clipping
+  visually ... use your model kits ... semi-realistic". He DECLINED spending Meshy credits (image-to-3D) on it: the
+  Pteranodon stays script-built in Blender. Concept target (Codex, free): `art/dinos/Pteranodon/concept/gen/p1/p1.png`.
+- Rook, rebuild 3 (relay/681): what fixed the clipping, and what made the model read semi-realistic.
+  - Clipping on the ground was the inner membrane. Its trailing edge was tied to the ANKLE, so every step pulled a
+    flat panel through the legs. Fixes:
+    - Root the trailing edge on the thigh, above the knee.
+    - Add inner chord bones MemIL1/2 (on WingL2/WingL3). A Damped Track on each aims at the knee
+      (`LegL1`, head_tail 1), with influence = the stance "Finger" weight. The folded sheet lies along the flank
+      and follows the leg instead of cutting through it.
+    - Aim the folded wing finger up and back along the forearm (`Aim_FingerL`), not down at the ground.
+  - Landing boxes: blending a spread wing straight into the quad stance drove the open finger into the ground (paper-box
+    panels at touchdown). Fix: an in-between key in the air with the wings folded high and the finger Aim at full
+    influence, THEN bring the hands down. Rule: fold first, plant second.
+  - Look:
+    - The concept's palette: dark red-brown membrane with translucency, fuzzy brown-grey body, pale belly, ochre
+      beak, red crest.
+    - Skin-fold bands plus a fur-strand bump, masked by the paint alpha so the beak and crest stay smooth keratin.
+    - Ray-traced Eevee, a warm key, and a strong rim.
+    - All procedural textures read the rest-position attribute, so nothing swims when the rig moves.
+  - Check every clip on a contact sheet (every 2nd–4th frame), not only the stance sheet: the landing problem only
+    showed in 3 frames.
