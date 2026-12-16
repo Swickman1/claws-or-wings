@@ -1,123 +1,136 @@
 --[[
-	Evolve - the evolve choice, methods mixed into Look: a row of posters (one per animal offered) under a clock
-	whose rail drains with the time. Numbers: InterfaceConfig.Evolve.
+	Evolve - the evolve choice, methods mixed into Look: dusk falls over the game and a row of camp cards (one per
+	animal offered) is dealt up from behind the hills, under a moon that wanes with the time. Numbers:
+	InterfaceConfig.Evolve; the look: HudStyles.
 	  look:Evolve(options, current, left, seconds)   options = AnimalConfig entries, current = the animal you are,
 	                                                 left = seconds still on the clock, seconds = the whole choice
 	  look:Clock(left)                               the host calls it every frame while the choice is open
-	  look:Picked(id)                                that card wins: the others fall away, then the screen closes
+	  look:Picked(id)                                that card wins: the others sink behind the hills, then the screen closes
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AnimalConfig = require(ReplicatedStorage.Shared.Config.AnimalConfig)
 local Config = require(ReplicatedStorage.Shared.Config.InterfaceConfig)
+local LookConfig = require(ReplicatedStorage.Shared.Config.LookConfig)
 local Kit = require(script.Parent.Kit)
 local Styles = require(script.Parent.HudStyles)
 
 local V, px = Vector2.new, Kit.Px
 local MID, FULL, CENTRE = V(0.5, 0.5), UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5)
-local INK, WHITE, GOLD = Config.Ink, Config.White, Config.Gold
+local C, S = LookConfig.Color, LookConfig.Shape
 
 local E = {}
 
 -- one stat row on a card: word, bar, number, and how it compares with the animal you are now
-local function stat(self, card: Frame, row: number, key: string, animal, current, color: Color3, wait: number)
-	local kit, S = self.Kit, Config.Evolve.Stat
-	local y = S.Y + (row - 1) * S.Step
-	kit:Text(card, Config.Stats[key], "Ink", self:Small(S.Word.Size), WHITE, S.Word.W, S.Step, { pos = px(S.Word.X, y), z = 8, tr = S.Word.Tr })
-	local track = kit:Fill(card, S.Bar.W, S.Bar.H, WHITE, { pos = px(S.Bar.X, y + (S.Step - S.Bar.H) / 2), z = 8, tr = 0.82, name = key })
-	local fill = kit:Fill(track, 0, 0, color:Lerp(WHITE, 0.25), { size = UDim2.fromScale(0, 1) })
-	Kit.Tween(fill, S.Fill.Time, { Size = UDim2.fromScale(animal[key] / AnimalConfig.STAT_MAX, 1) }, "Quart", "Out", wait + row * S.Fill.Gap)
-	kit:Text(card, tostring(animal[key]), "Ink", self:Small(S.Num.Size), WHITE, S.Num.W, S.Step, { pos = px(S.Num.X, y), z = 8, align = "Right" })
+local function stat(self, card: Frame, row: number, key: string, animal, current, wait: number)
+	local kit, T = self.Kit, Config.Evolve.Stat
+	local y = T.Y + (row - 1) * T.Step
+	kit:Text(card, Config.Stats[key], "Small", self:Small(T.Word.Size), C.Paper, T.Word.W, T.Step, { pos = px(T.Word.X, y), z = 8, tr = T.Word.Tr })
+	local track = kit:Fill(card, T.Bar.W, T.Bar.H, C.Slate, { pos = px(T.Bar.X, y + (T.Step - T.Bar.H) / 2), corner = 0, z = 8, name = key })
+	local fill = kit:Fill(track, 0, 0, C.Sun, { size = UDim2.fromScale(0, 1), corner = 0 })
+	Kit.Tween(fill, T.Fill.Time, { Size = UDim2.fromScale(animal[key] / AnimalConfig.STAT_MAX, 1) }, "Back", "Out", wait + row * T.Fill.Gap)
+	kit:Text(card, tostring(animal[key]), "Display", self:Small(T.Num.Size), C.Paper, T.Num.W, T.Step, { pos = px(T.Num.X, y), z = 8, align = "Right" })
 	local change = animal[key] - current[key]
 	if change ~= 0 then
-		kit:Text(card, string.format("%+d", change), "Ink", self:Small(S.Change.Size), if change > 0 then Config.Good else Config.Bad, S.Change.W, S.Step,
-			{ pos = px(S.Change.X, y), z = 8 })
+		kit:Text(card, string.format("%+d", change), "Display", self:Small(T.Change.Size), if change > 0 then C.LeafLit else C.Berry, T.Change.W, T.Step,
+			{ pos = px(T.Change.X, y), z = 8 })
 	end
 end
 
 function E:Evolve(options, current, left: number, seconds: number)
-	local kit, C = self.Kit, Config.Evolve
+	local kit, G = self.Kit, Config.Evolve
 	if self.Choice then
 		self.Choice.Root:Destroy()
 	end
 	self:Stow(true)
 	self.Host.Alone(true)
+	local low = self.Host.Height < Config.Height -- a phone: the title and the clock share one row
 	local root = kit:Box(self.Layer, 0, 0, { size = FULL, z = 20, name = "Evolve" })
-	local back = Styles.Backdrop(kit, root, GOLD)
+	local back = Styles.Backdrop(kit, root, self.Host)
 
-	local G = C.Hang
-	local hang = kit:Box(root, G.W, G.H, { pos = UDim2.new(0.5, 0, 0, G.Y), anchor = V(0.5, 0), z = 5, name = "Clock" })
-	local low = Styles.Timer(kit, hang, GOLD, G.Rail, G.RailHigh)
-	kit:Text(hang, G.Word, "Ink", G.WordAt[3], WHITE, 330, 50, { pos = px(G.WordAt[1], G.WordAt[2]), anchor = MID, align = "Center", z = 5 })
-	local clock = kit:Text(hang, "", "Ink", G.NumAt[3], GOLD, 120, 80, { pos = px(G.NumAt[1], G.NumAt[2]), anchor = MID, align = "Center", z = 5 })
-	local hangMover = kit:Mover(hang):Set({ Y = G.Enter }):To({ Y = 0 })
+	local T, P = G.Title, G.Phone
+	local head = kit:Box(root, 0, 0, { size = UDim2.new(1, 0, 0, G.Card.Top), z = 6, name = "Head" })
+	if low then
+		Styles.Title(kit, head, T.Word, P.Title.Size, P.Title.W, T.H, UDim2.new(0.5, P.Title.X, 0, P.Title.Y), T.Drop, 1)
+	else
+		Styles.Title(kit, head, T.Word, T.Size, T.W, T.H, UDim2.new(0.5, 0, 0, T.Y), T.Drop, 1)
+	end
+	local clock = Styles.Clock(kit, head, if low then UDim2.new(0.5, P.Clock.X, 0, P.Clock.Y) else UDim2.new(0.5, 0, 0, G.Clock.Y))
+	local headMover = kit:Mover(head):Set({ Y = T.Enter }):To({ Y = 0 })
 
-	local K, n = C.Card, #options
-	local scale = math.min(1, (self.Host.Width - 60) / (n * K.W + (n - 1) * K.Gap), (self.Host.Height - K.Top - K.Foot) / (K.H + K.Over))
-	local free = self.Host.Height - K.Top - K.Foot -- the row sits in the middle of what the clock leaves
-	local y = K.Top + (free - (K.H + K.Over) * scale) / 2 + (K.Over + K.H / 2) * scale
+	local K, n = G.Card, #options
+	local top, foot = if low then P.Top else K.Top, if low then P.Foot else K.Foot
+	local free = self.Host.Height - top - foot -- the row sits in the middle of what the head and the hills leave
+	local scale = math.min(1, (self.Host.Width - 60) / (n * K.W + (n - 1) * K.Gap), free / (K.H + K.Over))
+	local y = top + (free - (K.H + K.Over) * scale) / 2 + (K.Over + K.H / 2) * scale
 	local cards = {}
 	for i, animal in options do
-		local color = Config.Roles[animal.role].Color
+		local role = LookConfig.Role[animal.role]
+		local side = if i <= n / 2 then -1 else 1
+		local tilt = S.Tilt * (if i % 2 == 1 then -1 else 1)
 		local slot = kit:Box(root, K.W, K.H, { pos = UDim2.new(0.5, (i - (n + 1) / 2) * (K.W + K.Gap) * scale, 0, y), anchor = MID, z = 3, name = animal.id })
 		local fit = Instance.new("UIScale")
 		fit.Scale, fit.Parent = scale, slot
-		local card = kit:Box(slot, K.W, K.H, { pos = CENTRE, anchor = MID, name = "Card" })
-		local live = Styles.Poster(kit, card, color)
-		local wait = C.Deal.First + i * C.Deal.Gap
+		local card = Styles.Panel(kit, slot, K.W, K.H, S.Card, S.Drop.Card, { pos = CENTRE, anchor = MID, name = "Card" })
+		local wait = G.Deal.First + i * G.Deal.Gap
 
-		local art = kit:Box(card, C.Art.Size, C.Art.Size, { pos = px(K.W / 2, C.Art.Y), anchor = MID, z = 5, name = "Animal" })
+		local _, lantern = Styles.Scene(kit, card, G.Scene.W, G.Scene.H, px(G.Scene.X, G.Scene.Y), animal.role, 3)
+		local art = kit:Box(card, G.Art.Size, G.Art.Size, { pos = px(K.W / 2, G.Art.Y), anchor = MID, z = 5, name = "Animal" })
 		if animal.art ~= "" then
 			kit:Img(art, animal.art, 0, 0, { size = FULL })
 		end
-		local artMover = kit:Mover(art, C.Art.Freq, C.Art.Damp):Set({ Scale = C.Art.From }):To({ Scale = 1 }, wait)
-		kit:Text(card, Config.Roles[animal.role].Word, "Ink", self:Small(C.Role.Size), color:Lerp(WHITE, 0.45), 160, self:Small(C.Role.Size) + 6,
-			{ pos = px(C.Role.X, C.Role.Y), z = 8, stroke = INK, strokeW = 2, name = "Role" })
-		kit:Text(card, animal.name, "Ink", C.Name.Size, WHITE, K.W - 2 * C.Name.X, C.Name.High,
-			{ pos = px(C.Name.X, C.Name.Y), z = 8, fit = true, stroke = INK, strokeW = 3, name = "Name" })
+		local artMover = kit:Mover(art, G.Art.Freq, G.Art.Damp):Set({ Scale = G.Art.From }):To({ Scale = 1 }, wait + 0.12)
+		kit:Text(card, animal.name, "Display", G.Name.Size, C.Paper, G.Name.W, G.Name.High, { pos = px(G.Name.X, G.Name.Y), z = 8, fit = true, name = "Name" })
+		Styles.Chip(kit, card, animal.role, px(K.W - G.Role.Right, G.Role.Y), { H = G.Role.H, Size = self:Small(G.Role.Size), Icon = G.Role.Icon, Pad = G.Role.Pad }, 8)
 		for row, key in AnimalConfig.STATS do
-			stat(self, card, row, key, animal, current, color, wait + C.Stat.Fill.Wait)
+			stat(self, card, row, key, animal, current, wait + G.Stat.Fill.Wait)
 		end
-		kit:Text(card, animal.ability, "Ink", self:Small(C.Ability.Size), GOLD, K.W - 2 * C.Ability.X, C.Ability.High, { pos = px(C.Ability.X, C.Ability.Y), z = 8, fit = true, name = "Ability" })
-		kit:Text(card, string.format(C.Eats.Word, string.lower(animal.eats)), "Body", self:Small(C.Eats.Size), WHITE, K.W - 2 * C.Eats.X, C.Eats.High,
-			{ pos = px(C.Eats.X, C.Eats.Y), z = 8, fit = true, tr = C.Eats.Tr, name = "Eats" })
+		kit:Text(card, animal.ability, "Display", self:Small(G.Ability.Size), C.Paper, K.W - 2 * G.Ability.X, G.Ability.High, { pos = px(G.Ability.X, G.Ability.Y), z = 8, fit = true, name = "Ability" })
+		kit:Text(card, string.format(G.Eats.Word, string.lower(animal.eats)), "Small", self:Small(G.Eats.Size), C.Paper, K.W - 2 * G.Eats.X, G.Eats.High,
+			{ pos = px(G.Eats.X, G.Eats.Y), z = 8, fit = true, tr = G.Eats.Tr, name = "Eats" })
+		local lit = Styles.Button(kit, card, K.W - 2 * G.Button.X, G.Button.H, px(G.Button.X, G.Button.Y), string.format(G.Button.Word, animal.name), G.Button.Size, 8)
 		local edge = Instance.new("UIStroke")
-		edge.Color, edge.Thickness, edge.Transparency, edge.Parent = WHITE, C.Pick.Edge, 1, kit:Box(card, 0, 0, { size = FULL, z = 10, name = "Edge" })
+		edge.Color, edge.Thickness, edge.Transparency, edge.Parent = C.Sun, G.Edge.Thick, 1, kit:Box(card, 0, 0, { size = FULL, corner = S.Card, z = 10, name = "Edge" })
 
-		local m, button = kit:Hit(card, function()
+		local m, button
+		m, button = kit:Hit(card, function()
 			self.Host.Pick(animal.id)
-		end, { grow = C.Feel.grow, press = C.Feel.press, lift = C.Feel.lift, onHover = function(on: boolean)
-			live(on)
-			artMover:To({ Scale = if on then C.Art.Hover.Scale else 1, Rot = if on then C.Art.Hover.Rot else 0 })
+		end, { grow = G.Feel.grow, press = G.Feel.press, lift = G.Feel.lift, onHover = function(on: boolean)
+			lantern(on)
+			lit(on)
+			Kit.Tween(edge, 0.15, { Transparency = if on then G.Edge.Hover else 1 })
+			m:To({ Rot = if on then 0 else tilt }) -- a card straightens up when you look at it
+			artMover:To({ Scale = if on then G.Art.Hover.Scale else 1, Rot = if on then G.Art.Hover.Rot else 0 })
 		end })
-		m:Set({ Y = C.Deal.Y }):To({ Y = 0 }, wait)
+		m:Set({ Y = G.Deal.Y, Rot = tilt + G.Deal.Tilt * side }):To({ Y = 0, Rot = tilt }, wait)
 		task.delay(wait, function()
 			if card.Parent then
 				self:Play("Deal", 0.9 + 0.15 * i)
 			end
 		end)
-		cards[animal.id] = { Slot = slot, Fit = fit, Mover = m, Button = button, Live = live, Edge = edge, Color = color, Side = if i <= n / 2 then -1 else 1 }
+		cards[animal.id] = { Slot = slot, Fit = fit, Mover = m, Button = button, Lantern = lantern, Lit = lit, Edge = edge, Sway = Styles.Sway(slot, i),
+			Role = role, Side = side }
 	end
-	self.Choice = { Root = root, Back = back, Low = low, Clock = clock, ClockMover = kit:Mover(clock), HangMover = hangMover,
+	self.Choice = { Root = root, Back = back, Clock = clock, ClockMover = kit:Mover(clock.Holder), HeadMover = headMover,
 		Cards = cards, Seconds = seconds, Shown = -1, Done = false }
 	self:Play("Open")
 	self:Clock(left)
 end
 
 function E:Clock(left: number)
-	local c, G = self.Choice, Config.Evolve.Hang
+	local c = self.Choice
 	if not c or c.Done then
 		return
 	end
-	c.Low.Size = UDim2.new(G.Rail * math.clamp(left / c.Seconds, 0, 1), 0, 0, G.RailHigh)
+	c.Clock.Set(math.clamp(left / c.Seconds, 0, 1))
 	local whole = math.max(0, math.ceil(left))
 	if whole == c.Shown then
 		return
 	end
 	local started = c.Shown >= 0
-	c.Shown, c.Clock.Text = whole, tostring(whole)
+	c.Shown, c.Clock.Num.Text = whole, tostring(whole)
 	if whole <= Config.Evolve.Late and started then
-		c.Clock.TextColor3, c.Low.BackgroundColor3 = Config.Late, Config.Late
+		c.Clock.Late()
 		c.ClockMover:Kick({ Scale = 3 })
 		self:Play("Tick")
 	end
@@ -132,19 +145,21 @@ function E:Picked(id: string)
 	local won = c.Cards[id]
 	for key, card in c.Cards do
 		card.Button:Destroy()
+		card.Sway:Cancel()
 		if key == id then
-			card.Live(true)
+			card.Lantern(true)
+			card.Lit(true)
 			card.Slot.ZIndex = 6
 			Kit.Tween(card.Edge, 0.12, { Transparency = 0 })
-			card.Mover:To({ Scale = P.Scale, Y = P.Y }):Kick({ Scale = P.Kick })
-		else
-			Kit.Tween(card.Slot, 0.45, { Position = card.Slot.Position + px(0, P.Fall), Rotation = P.Tilt * card.Side }, "Quart", "In")
+			card.Mover:To({ Scale = P.Scale, Y = P.Y, Rot = 0 }):Kick({ Scale = P.Kick })
+		else -- the others sink behind the tree line
+			Kit.Tween(card.Slot, P.Sink, { Position = card.Slot.Position + px(0, P.Fall), Rotation = P.Tilt * card.Side }, "Quart", "In")
 		end
 	end
-	c.Back.Tint(won.Color)
-	local flash = kit:Fill(c.Root, 0, 0, WHITE, { size = FULL, z = 40, tr = P.FlashTr, name = "Flash" })
-	Kit.Tween(flash, P.Flash, { BackgroundTransparency = 1 })
-	kit:Scatter(c.Root, won.Slot.Position, { WHITE, GOLD, won.Color:Lerp(WHITE, 0.3) }, P.Stars, 45)
+	c.Back.Flare(won.Slot.Position, C.Sun)
+	c.Back.Comet()
+	kit:Scatter(c.Root, "glow", won.Slot.Position, { C.Firefly, C.Sun }, P.Flies, 44)
+	kit:Scatter(c.Root, won.Role.Throw, won.Slot.Position, { C.Paper, won.Role.Color:Lerp(C.Paper, 0.35) }, P.Throw, 45)
 	self:Play("Pick")
 	self:Play("Sting")
 
@@ -155,7 +170,7 @@ function E:Picked(id: string)
 		end
 		self.Choice = nil
 		c.Back.Leave(close)
-		c.HangMover:To({ Y = Config.Evolve.Hang.Enter })
+		c.HeadMover:To({ Y = Config.Evolve.Title.Enter })
 		Kit.Tween(won.Fit, close, { Scale = 0 }, "Back", "In").Completed:Once(function()
 			c.Root:Destroy()
 		end)

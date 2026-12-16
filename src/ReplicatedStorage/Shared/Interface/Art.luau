@@ -1,11 +1,12 @@
 -- Art: name -> { image, width, height }. WRITTEN by art/ui/write.js from art/ui/out (drawn by art/ui/make.py). Do not edit.
 return {
-	an_burst = { "rbxassetid://90322563664701", 1024, 1024 },
-	an_lines_1 = { "rbxassetid://120029924642026", 1024, 1024 },
-	an_lines_2 = { "rbxassetid://79108844494901", 1024, 1024 },
-	an_lines_3 = { "rbxassetid://121451634792781", 1024, 1024 },
-	an_tone = { "rbxassetid://120201702657375", 1024, 1024 },
-	fx_star = { "rbxassetid://116785808239103", 96, 96 },
-	glow = { "rbxassetid://87889380303937", 512, 512 },
-	shine = { "rbxassetid://94158306049777", 256, 64 },
+	feather = { "rbxassetid://109553073574764", 128, 128 },
+	fx_star = { "rbxassetid://107327791003612", 96, 96 },
+	glow = { "rbxassetid://108534817984094", 512, 512 },
+	hill_a = { "rbxassetid://99572067871606", 1024, 256 },
+	hill_b = { "rbxassetid://118496727754309", 1024, 256 },
+	moon = { "rbxassetid://107474030732237", 512, 512 },
+	paw = { "rbxassetid://85067093088120", 128, 128 },
+	pines = { "rbxassetid://91452536505346", 1024, 256 },
+	wing = { "rbxassetid://107335629753860", 128, 128 },
 }

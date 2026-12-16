@@ -1,13 +1,13 @@
 --[[
-	Kit - builds and moves every piece of the interface (the Deadly Hide and Seek builder, for this game). Pieces are
+	Kit - builds and moves every piece of the interface (the Deadly Hide and Seek METHOD, this game's own look). Pieces are
 	plain GuiObjects drawn in reference px; anything that moves gets a Mover (Shared/Modules/Mover: a spring on
 	offset, rotation and scale), so a hover, a press and an entrance can interrupt each other without snapping.
 	  local kit = Kit.new(art, sfx)        art = Interface/Art, sfx = { Play = function(name, pitch?) }
 	  kit:Box / Fill / Img / Text          builders; the last argument is Opts
 	  kit:Mover(gui, freq?, damp?)         a spring; kit:Springs(gui, values, draw, freq?, damp?) springs any numbers
 	  kit:Hit(holder, onClick, feel?)      makes a holder clickable with hover lift, press squash, sounds
-	  kit:Scatter                          thrown sparks
-	Nothing here decides the LOOK (shades, rails, light, card form): that is Interface/HudStyles.
+	  kit:Scatter                          pictures thrown out of a point
+	Nothing here decides the LOOK (panels, skies, light, card form): that is Interface/HudStyles + LookConfig.
 	Kit.Scale = real px per reference px (the host sets it).
 ]]
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,26 +15,27 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.Config.InterfaceConfig)
+local LookConfig = require(ReplicatedStorage.Shared.Config.LookConfig)
 local Mover = require(ReplicatedStorage.Shared.Modules.Mover)
 
 local Kit = {}
 Kit.__index = Kit
 Kit.Scale = 1
 
-local WHITE = Config.White
+local WHITE = Color3.new(1, 1, 1)
 local MID = Vector2.new(0.5, 0.5)
 local FULL = UDim2.fromScale(1, 1)
 
 export type Opts = {
 	pos: UDim2?, size: UDim2?, anchor: Vector2?, z: number?, color: Color3?, tr: number?, rot: number?, name: string?,
-	clip: boolean?, align: string?, fit: boolean?, stroke: Color3?, strokeW: number?,
+	clip: boolean?, corner: number?, align: string?, fit: boolean?, stroke: Color3?, strokeW: number?,
 }
 export type Feel = { lift: number?, grow: number?, press: number?, onHover: ((boolean) -> ())? }
 
 function Kit.new(art: { [string]: { any } }, sfx: { Play: (string, number?) -> () })
 	local self = setmetatable({}, Kit)
 	self.Art, self.Sfx, self.Fonts = art, sfx, {}
-	for name, f in Config.Fonts do
+	for name, f in LookConfig.Font do
 		self.Fonts[name] = Font.new(f.Family, Enum.FontWeight[f.Weight], Enum.FontStyle[f.Style])
 	end
 	return self
@@ -77,12 +78,23 @@ function Kit.Fade(g: Instance, rot: number, tr: { { number } }?, colors: { Color
 	return u
 end
 
+-- round corners: r px, or 0 = as round as the piece allows (a pill, a disc)
+function Kit.Round(g: Instance, r: number): UICorner
+	local c = Instance.new("UICorner")
+	c.CornerRadius = if r > 0 then UDim.new(0, r) else UDim.new(1, 0)
+	c.Parent = g
+	return c
+end
+
 local function place(g: GuiObject, parent: Instance, o: Opts)
 	g.BorderSizePixel = 0
 	g.Position = o.pos or UDim2.new()
 	g.AnchorPoint = o.anchor or Vector2.zero
 	g.Rotation = o.rot or 0
 	g.ZIndex = o.z or 1
+	if o.corner then
+		Kit.Round(g, o.corner)
+	end
 	if o.name then
 		g.Name = o.name
 	end
@@ -156,13 +168,13 @@ function Kit:Text(parent: Instance, s: string, font: string, px: number, color: 
 	return t
 end
 
--- star sparks thrown out of a point
-function Kit:Scatter(parent: Instance, at: UDim2, colors: { Color3 }, o: { Count: number, Size: number, Reach: number, Time: number }, z: number)
+-- pictures (Art name) thrown out of a point
+function Kit:Scatter(parent: Instance, name: string, at: UDim2, colors: { Color3 }, o: { Count: number, Size: number, Reach: number, Time: number }, z: number)
 	for i = 1, o.Count do
 		local a = (i + math.random()) / o.Count * 2 * math.pi
 		local r = o.Reach * (0.45 + math.random() * 0.55)
 		local s = o.Size * (0.5 + math.random() * 0.7)
-		local im = self:Img(parent, "fx_star", s, s, { pos = at, anchor = MID, color = colors[math.random(#colors)], rot = math.random(0, 360), z = z })
+		local im = self:Img(parent, name, s, s, { pos = at, anchor = MID, color = colors[math.random(#colors)], rot = math.random(0, 360), z = z })
 		Kit.Tween(im, o.Time, { Position = at + UDim2.fromOffset(math.cos(a) * r, math.sin(a) * r), Rotation = im.Rotation + 180 }, "Quint")
 		Kit.Tween(im, o.Time * 0.45, { ImageTransparency = 1, Size = UDim2.new() }, "Quad", "In", o.Time * 0.55).Completed:Once(function()
 			im:Destroy()
@@ -170,11 +182,12 @@ function Kit:Scatter(parent: Instance, at: UDim2, colors: { Color3 }, o: { Count
 	end
 end
 
--- what a controller has selected: a white frame a little outside the piece
+-- what a controller has selected: a bright frame a little outside the piece
 function Kit:Focus(): Frame
 	local f = Instance.new("Frame")
 	f.Name, f.BackgroundTransparency, f.Size, f.Position = "Focus", 1, UDim2.new(1, 12, 1, 12), UDim2.fromOffset(-6, -6)
-	for _, s in { { Config.Ink, 6 }, { WHITE, 3 } } do
+	Kit.Round(f, LookConfig.Shape.Card)
+	for _, s in { { LookConfig.Color.Deep, 7 }, { LookConfig.Color.Paper, 4 } } do
 		local e = Instance.new("UIStroke")
 		e.Color, e.Thickness, e.Parent = s[1], s[2], f
 	end
