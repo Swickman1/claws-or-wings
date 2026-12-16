@@ -1,0 +1,20 @@
+{
+  "kit": "C:\\Users\\Chandler\\.claude\\plugins\\cache\\RobloxKit\\roblox-craft\\0315dce5e768",
+  "kitCommit": "uncommitted",
+  "created": "2026-12-16T03:33:03.748Z",
+  "systems": [
+    "Data",
+    "Cmdr",
+    "Scheduler",
+    "UiKit",
+    "Audio",
+    "Topbar",
+    "Inventory",
+    "Device",
+    "UiPack",
+    "Notify",
+    "Attention",
+    "Hud"
+  ],
+  "added": []
+}
