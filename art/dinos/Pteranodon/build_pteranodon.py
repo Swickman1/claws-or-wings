@@ -1329,22 +1329,35 @@ def clip_land():
             b.r("Hips", (X, 38), mirror=False)
             b.r("Neck1", (X, -20), mirror=False).r("Head", (X, -12), mirror=False)
             return lerp_pose(a, b, s)
-        if i <= 34:  # touchdown on the hind feet at ~frame 30; forelimbs reach for the ground
-            s = smooth((i - 22) / 12)
-            a = flight(up=30, sweep=22, fold=8, legs=55)
-            a.r("Hips", (X, 38), mirror=False)
-            a.r("Neck1", (X, -20), mirror=False).r("Head", (X, -12), mirror=False)
-            b = stance(0)
-            b.rot["Hips"] = [(X, BODY_PITCH + 16)]
-            b.infl["Finger"] = 0.35  # finger still half open
-            b.p("IK_HandL", HAND_STANCE + V((0, 0.12, 0.10)))
+        if i <= 30:  # feet reach the ground while the wings fold up high, still clear of the ground
+            s = smooth((i - 22) / 8)
+            a = flare()
+            b = folded_high()
             return lerp_pose(a, b, s)
-        s = smooth((i - 34) / 26)  # hands plant, body settles, wing fingers fold back
-        a = stance(0)
-        a.rot["Hips"] = [(X, BODY_PITCH + 16)]
-        a.infl["Finger"] = 0.35
-        a.p("IK_HandL", HAND_STANCE + V((0, 0.12, 0.10)))
-        return lerp_pose(a, stance(0), s)
+        if i <= 40:  # forelimbs come down from the folded-high pose onto the knuckles
+            s = smooth((i - 30) / 10)
+            return lerp_pose(folded_high(), touch(), s)
+        s = smooth((i - 40) / 22)  # hands plant, body settles, wing fingers fold back
+        return lerp_pose(touch(), stance(0), s)
+
+    def flare():
+        a = flight(up=30, sweep=22, fold=8, legs=55)
+        a.r("Hips", (X, 38), mirror=False)
+        a.r("Neck1", (X, -20), mirror=False).r("Head", (X, -12), mirror=False)
+        return a
+
+    def folded_high():
+        b = flight(up=55, sweep=-5, fold=85, legs=30)
+        b.r("Hips", (X, 26), mirror=False)
+        b.r("Neck1", (X, -16), mirror=False).r("Head", (X, -8), mirror=False)
+        b.infl["Finger"] = 1.0  # the wing finger folds back along the forearm while still airborne
+        return b
+
+    def touch():
+        b = stance(0)
+        b.rot["Hips"] = [(X, BODY_PITCH + 16)]
+        b.p("IK_HandL", HAND_STANCE + V((0, 0.12, 0.10)))
+        return b
 
     def root(i):
         s = min(1.0, i / 30)
