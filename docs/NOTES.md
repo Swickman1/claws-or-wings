@@ -1,0 +1,29 @@
+
+# Claws or Wings: notes (Rook)
+
+## 2026-12-15: kit scaffold, evolve cards, XP bar
+- The project folder is now a RobloxKit game (`new.js`, systems UiPack, Audio, Hud + core). Place "fly or die"
+  134644699150330, owner user 10093357044. Serve 35642, sync 35643.
+- Built: `EvolveConfig`, `XpBarConfig`, `AnimalConfig` (moved from Forge's prototype into `Shared/Config`),
+  `Modules/Mover` (springs), `PackViews/EvolveView`, `PackViews/XpBarView`, `EvolveController`, `XpBarController`,
+  `EvolveService`. Card art: `art/` (Codex sheet on magenta, `cut_animals.py`), six animals uploaded.
+- Proof: `docs/proof/evolve-desktop.mp4`, `evolve-phone.mp4` (iPhone 13, 844x390), `evolve-ipad.mp4` (1024x768).
+- Who owns what: GrowService (Atlas) owns XP and writes `EvoXp`, `EvoNeed`, `EvoStage`; it sets `ReadyToEvolve`
+  when the bar is full. EvolveService (Rook) owns the choice: offers, sets `Animal`, clears `ReadyToEvolve`, fires
+  `EvolveService.Evolved` (also reachable as `ServerScriptService.EvolveEvents.Evolved`).
+
+## Gotchas
+- Team Create is live and Atlas pushes from Chandler's PC into the same place. A whole-tree push overwrites the
+  other agent's edits to shared kit files. Until there is a shared git repo: push ONLY your own files by name
+  (`node tools/push.js EvolveView XpBarConfig`), never the whole tree.
+- `ROBLOX_API_KEY` on this PC is user 409532794; the place owner is 10093357044, so `tools/upload_images.js` gets
+  403. Upload images with `Roblox_Studio upload_image` from `http://127.0.0.1:35643/assets/...` (Studio's login).
+- `ReplicatedStorage.AnimalConfig` in Studio is a TEMPORARY forwarding module (not on disk) so Atlas's GrowService /
+  GrowController boot. Delete it once they require `Shared.Config.AnimalConfig`.
+- Forge's prototype scripts are in `ServerStorage._Retired` (kept, disabled).
+
+## Open
+- Not tested: three-card row (tier 4+, Owl and Boar have no art), the timer running out, gamepad, sound by ear.
+- Atlas's `GrowConfig` in Studio had no `Tiers` when I tested (GrowService never mirrored EvoXp), so the videos
+  drive `EvoXp` / `ReadyToEvolve` by hand from the server.
+- Next: Animal Index screen; remove the kit Inventory topbar button; themed music.
