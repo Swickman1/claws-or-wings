@@ -10,11 +10,20 @@
 	        seconds after being eaten.
 	Reach   studs at scale 1; multiplied by the character's scale. Slack = extra studs the server allows for lag.
 	Death   drop one tier, back to the animal you were, with Bar of its bar filled. Tier 1 keeps its XP.
+	Biomes  keyed by the FoodZone part's name: which food grows there (Foods, Kinds ids) and its XP multiplier.
+	        Danger = a risky place (far, high or full of predators) that pays more. A zone with no entry grows
+	        every land kind at Xp 1. Each zone's mix is a fixed quota by Weight, and an eaten piece comes back as
+	        the same kind, so the mix never drifts towards food nobody on the server eats.
+	Streak  Count bites in a row, each within Window seconds of the last, multiply every further bite's XP by Bonus.
 ]]
 return {
 	Bridges = { "FoodSync", "FoodAsk", "FoodEat" },
 
-	Need = { 30, 80, 200, 450, 1000, 2000 },
+	-- Paced on a bot that walks straight to the nearest edible piece (2026-12-16): 30 / 80 / 200 filled in
+	-- 17 s / 30 s / under 60 s. Targets (Codex review): first evolve 30-45 s, second 60-90 s, later 2-3 min each.
+	-- Retimed on 60 / 200: Mouse 31.5 s, Rabbit 45.8 s, so tier 2 went up to 280. Fox in the Old Woods filled
+	-- 500 in under 57 s (eggs + beetles at 1.5x), so tier 3 is 1200 (~2.3 min there, far slower in the Meadow).
+	Need = { 60, 280, 1200, 2500, 4500, 7000 },
 
 	Scale = {
 		{ 0.5, 0.7 },
@@ -52,5 +61,17 @@ return {
 	ScaleStep = 0.01, -- the server rescales the character only when its scale moved this much
 
 	Death = { Bar = 0.5 },
+
+	-- Meadow is the safe start; the glades are a walk away; the Lookout cliff and the pond are where predators wait.
+	-- Foods = Kinds id -> this biome's spawn weight (replaces the kind's Weight here).
+	Biomes = {
+		Meadow = { Name = "Meadow", Xp = 1, Foods = { Seeds = 30, Berries = 25, Worm = 20, Clover = 25 } },
+		WestGlade = { Name = "Old Woods", Xp = 1.5, Foods = { Beetle = 35, Worm = 20, Berries = 20, Egg = 25 } },
+		SouthGlade = { Name = "Carrot Field", Xp = 1.5, Foods = { Carrot = 40, Clover = 25, Seeds = 15, Meat = 20 } },
+		Lookout = { Name = "The Lookout", Xp = 2.5, Danger = true, Foods = { Egg = 35, Meat = 35, Beetle = 15, Berries = 15 } },
+		Pond = { Name = "The Pond", Xp = 2, Danger = true, Foods = { Fish = 100 } },
+	},
+
+	Streak = { Count = 5, Window = 4, Bonus = 1.25 },
 
 }

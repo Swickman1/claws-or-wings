@@ -1,0 +1,22 @@
+Seeds    quads 154 = 308 tris (<=400) tris 0 ngons 0 boundary 0 non-manifold 0 | x -0.45..0.51 y -0.54..0.35 z -0.03..0.35 in 1.2x1.2x0.6: OK
+    paint 256px: nan False, min visible lum 0.033, UV clash 0, islands 28 | roughness min 0.91 mean 0.95 OK
+Berries  quads 174 = 348 tris (<=400) tris 0 ngons 0 boundary 0 non-manifold 0 | x -0.32..0.53 y -0.37..0.30 z 0.02..0.81 in 1.2x1.2x1.0: OK
+    paint 256px: nan False, min visible lum 0.034, UV clash 0, islands 42 | roughness min 0.91 mean 0.95 OK
+Clover   quads 152 = 304 tris (<=400) tris 0 ngons 0 boundary 0 non-manifold 0 | x -0.38..0.36 y -0.41..0.32 z -0.06..0.75 in 1.4x1.4x0.9: OK
+    paint 256px: nan False, min visible lum 0.062, UV clash 0, islands 104 | roughness min 0.91 mean 0.95 OK
+Carrot   quads  94 = 188 tris (<=400) tris 0 ngons 0 boundary 0 non-manifold 0 | x -0.55..1.03 y -0.20..0.20 z -0.01..0.39 in 2.2x1.2x0.8: OK
+    paint 256px: nan False, min visible lum 0.064, UV clash 0, islands 43 | roughness min 0.91 mean 0.95 OK
+Beetle   quads 140 = 280 tris (<=400) tris 0 ngons 0 boundary 0 non-manifold 0 | x -0.32..0.57 y -0.34..0.34 z -0.03..0.28 in 1.4x1.2x0.6: OK
+    paint 256px: nan False, min visible lum 0.029, UV clash 0, islands 68 | roughness min 0.91 mean 0.95 OK
+Worm     quads  64 = 128 tris (<=400) tris 0 ngons 0 boundary 0 non-manifold 0 | x -0.60..0.60 y -0.23..0.23 z 0.01..0.19 in 1.4x0.8x0.4: OK
+    paint 256px: nan False, min visible lum 0.139, UV clash 0, islands 8 | roughness min 0.91 mean 0.95 OK
+Egg      quads  68 = 136 tris (<=400) tris 0 ngons 0 boundary 0 non-manifold 0 | x -0.21..0.28 y -0.23..0.23 z -0.05..0.61 in 0.8x0.8x0.8: OK
+    paint 256px: nan False, min visible lum 0.352, UV clash 0, islands 3 | roughness min 0.91 mean 0.95 OK
+Fish     quads  84 = 168 tris (<=400) tris 0 ngons 0 boundary 0 non-manifold 0 | x -0.69..0.52 y -0.23..0.32 z -0.09..0.35 in 1.6x0.9x0.5: OK
+    paint 256px: nan False, min visible lum 0.031, UV clash 0, islands 30 | roughness min 0.91 mean 0.95 OK
+Meat     quads  98 = 196 tris (<=400) tris 0 ngons 0 boundary 0 non-manifold 0 | x -0.30..0.72 y -0.31..0.31 z -0.01..0.61 in 1.8x1.0x0.8: OK
+    paint 256px: nan False, min visible lum 0.062, UV clash 0, islands 36 | roughness min 0.91 mean 0.95 OK
+Mouse appended for scale
+Fox appended for scale
+TRIS {"Seeds": 308, "Berries": 348, "Clover": 304, "Carrot": 188, "Beetle": 280, "Worm": 128, "Egg": 136, "Fish": 168, "Meat": 196}
+ALL OK
