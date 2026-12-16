@@ -6,10 +6,10 @@
 	  H.Panel(kit, parent, w, h, corner, drop, opts)   a night panel on its shadow; returns holder, body
 	  H.Scene(kit, parent, w, h, at, role, z)          a card's window onto its dusk; returns the window, lit(on)
 	  H.Chip(kit, parent, role, at, C, z)              the LAND / FLYING pill, right-anchored
-	  H.Button(kit, parent, w, h, at, word, size, z)   the Sun block; returns lit(on)
+	  H.Button(kit, parent, w, h, at, word, size, z, key?)  the Sun block (key = its keyboard chip); returns lit(on)
 	  H.Bar(kit, parent, w, h, at, color, lit)         a progress bar; returns its fill: its X scale is how full it is
 	  H.Clock(kit, parent, at)                         the moon clock; returns { Holder, Num, Set(share), Late() }
-	  H.Backdrop(kit, root, host)                      dusk over a whole screen; returns { Shade, Flare, Comet, Leave }
+	  H.Dim(kit, root)                                 a plain dim over the live game; returns { Flare, Leave }
 	  H.Title(kit, parent, s, size, w, h, at, drop, z) words on the open sky
 	  H.Sway(gui, index)                               a card rocking on its pin; returns the tween
 	  H.Twinkles / H.Fireflies                         the living sky
@@ -150,11 +150,18 @@ function H.Chip(kit, parent: Instance, role: string, at: UDim2, R: { H: number, 
 	return chip
 end
 
-function H.Button(kit, parent: Instance, w: number, h: number, at: UDim2, word: string, size: number, z: number): (boolean) -> ()
+function H.Button(kit, parent: Instance, w: number, h: number, at: UDim2, word: string, size: number, z: number, key: string?): (boolean) -> ()
 	local b = kit:Box(parent, w, h, { pos = at, z = z, name = "Button" })
 	kit:Fill(b, w, h, C.SunShade, { pos = px(0, S.Drop.Button), corner = S.Button })
 	local face = kit:Fill(b, w, h, C.Sun, { corner = S.Button, z = 2 })
-	kit:Text(b, word, "Display", size, C.Bark, w - 28, h, { pos = px(14, 0), align = "Center", z = 3 })
+	local inset = 14
+	if key then -- the keyboard chip sits in the button's left end, the word centres in what is left
+		local K = Config.Evolve.Key
+		local chip = kit:Fill(b, K.W, K.W, C.Bark, { pos = px(K.Pad, h / 2), anchor = V(0, 0.5), corner = 8, z = 3, name = "Key" })
+		kit:Text(chip, key, "Display", K.Size, C.Sun, K.W, K.W, { align = "Center" })
+		inset = K.Pad + K.W + 4
+	end
+	kit:Text(b, word, "Display", size, C.Bark, w - 2 * inset, h, { pos = px(inset, 0), align = "Center", z = 3, fit = true })
 	return function(on: boolean)
 		Kit.Tween(face, 0.15, { BackgroundColor3 = if on then C.SunLit else C.Sun })
 	end
@@ -190,67 +197,23 @@ function H.Clock(kit, parent: Instance, at: UDim2)
 	}
 end
 
--- dusk falls over the game: the sky, stars, the moon and a far hill BEHIND the pieces, a tree line and a near hill
--- IN FRONT of them, fireflies over everything. host = { Width, Height } (the stage, reference px)
-function H.Backdrop(kit, root: Frame, host)
-	local B, dusk = Config.Backdrop, LookConfig.Dusk.Backdrop
-	local k = host.Height / Config.Height -- hills keep their share of a lower (phone) stage
-	local wide = UDim.new(1, 2 * Config.Bleed)
-	local pictures: { Instance } = {}
-
-	local shade = sky(kit, root, dusk, { size = UDim2.new(wide, UDim.new(1.25, 0)), pos = CENTRE, anchor = MID, tr = 1, name = "Shade" })
+-- a plain dim over the live game: the world stays readable behind the pieces. Returns { Flare, Leave }
+function H.Dim(kit, root: Frame)
+	local D = Config.Dim
+	local shade = kit:Fill(root, 0, 0, C.Deep, { size = UDim2.new(1, 2 * Config.Bleed, 1.25, 0), pos = CENTRE, anchor = MID, tr = 1, name = "Dim" })
 	shade.Active = true -- a click beside the pieces does nothing in the world
-	Kit.Tween(shade, B.Time, { BackgroundTransparency = B.Shade })
-	H.Twinkles(kit, root, B.Stars.Count, B.Stars.Size, B.Stars.Low, 1, pictures)
-
-	local M = B.Moon
-	local moon = kit:Box(root, M.Size, M.Size, { pos = UDim2.new(M.X, 0, 0, M.Y * k), anchor = MID, z = 2, name = "Moon" })
-	table.insert(pictures, kit:Img(moon, "glow", M.Glow, M.Glow, { pos = CENTRE, anchor = MID, color = C.Moon, tr = M.GlowTr }))
-	table.insert(pictures, kit:Img(moon, "moon", 0, 0, { size = FULL, color = C.Moon, z = 2 }))
-	local moonMover = kit:Mover(moon, 1.4, 0.9):Set({ Y = M.Rise }):To({ Y = 0 })
-
-	local low = UDim2.fromScale(0.5, 1)
-	local far = kit:Img(root, "hill_b", 0, 0, { size = UDim2.new(wide, UDim.new(0, B.Far.High * k)), pos = low, anchor = V(0.5, 1), color = dusk.Far, z = 2, name = "Far" })
-	local farMover = kit:Mover(far, 2.2, 0.8):Set({ Y = B.Far.Rise }):To({ Y = 0 })
-
-	local front = kit:Box(root, 0, 0, { size = UDim2.new(wide, UDim.new(0, (B.Trees.High + B.Trees.Lift) * k)), pos = low, anchor = V(0.5, 1), z = 7, name = "Front" })
-	local trees = kit:Img(front, "pines", 0, 0, { size = UDim2.new(1, 0, 0, B.Trees.High * k), color = dusk.Trees, name = "Trees" })
-	trees.ScaleType = Enum.ScaleType.Tile
-	trees.TileSize = UDim2.fromScale(B.Trees.Tile * k / (host.Width + 2 * Config.Bleed), 1)
-	local near = kit:Img(front, "hill_a", 0, 0, { size = UDim2.new(1, 0, 0, B.Near.High * k), pos = UDim2.fromScale(0, 1), anchor = V(0, 1), color = dusk.Near, z = 2, name = "Near" })
-	local frontMover = kit:Mover(front, 2.6, 0.8):Set({ Y = B.Trees.Rise }):To({ Y = 0 })
-	table.insert(pictures, far)
-	table.insert(pictures, trees)
-	table.insert(pictures, near)
-
-	local flies = kit:Box(root, 0, 0, { size = FULL, z = 9, name = "Fireflies" })
-	H.Fireflies(kit, flies, B.Fireflies, 0.3, 1, pictures)
-
+	Kit.Fade(shade, 90, D.Shade)
+	Kit.Tween(shade, D.Time, { BackgroundTransparency = 0 })
 	return {
-		Shade = shade,
-		-- lantern light blooming behind the picked card
+		-- soft light blooming behind the picked card
 		Flare = function(at: UDim2, color: Color3)
-			local F = B.Flare
+			local F = D.Flare
 			local light = kit:Img(root, "glow", F.Size, F.Size, { pos = at, anchor = MID, color = color, tr = F.Tr, z = 2, name = "Flare" })
 			kit:Mover(light, 2, 1):Set({ Scale = F.From }):To({ Scale = 1 })
 			Kit.Tween(light, F.Time, { ImageTransparency = 1 }, "Quad", "In", F.Time * 0.6)
 		end,
-		-- a shooting star
-		Comet = function()
-			local K = B.Comet
-			local star = kit:Fill(root, K.Long, K.Thick, C.Moon, { pos = UDim2.new(K.From[1], 0, 0, K.From[2] * k), anchor = V(1, 0.5), rot = math.deg(math.atan2(K.Move[2], K.Move[1])), corner = 0, z = 2, name = "Comet" })
-			Kit.Fade(star, 0, { { 0, 1 }, { 1, 0 } })
-			Kit.Tween(star, K.Time, { Position = star.Position + px(K.Move[1], K.Move[2] * k) }, "Quad", "Out", K.Wait)
-			Kit.Tween(star, K.Time * 0.4, { BackgroundTransparency = 1 }, "Quad", "In", K.Wait + K.Time * 0.6)
-		end,
 		Leave = function(seconds: number)
 			Kit.Tween(shade, seconds, { BackgroundTransparency = 1 })
-			for _, picture in pictures do
-				Kit.Tween(picture, seconds, { ImageTransparency = 1 })
-			end
-			moonMover:To({ Y = M.Rise })
-			farMover:To({ Y = B.Far.Rise })
-			frontMover:To({ Y = B.Trees.Rise })
 		end,
 	}
 end

@@ -33,10 +33,9 @@ LookConfig.Role = { -- AnimalConfig role -> colour, word, icon (Interface/Art)
 	Specialist = { Color = LookConfig.Color.Ember, Word = "SPECIAL", Icon = "paw", Throw = "paw" },
 }
 
--- Dusk skies, top to horizon, and what stands in them. Backdrop = behind a whole screen; Scenes = a card's window
+-- Dusk skies, top to horizon, and what stands in them: a card's window
 -- (DiscAt / DiscSize = the sun or moon, as shares of the window; Hills = how high the hills stand in it)
 LookConfig.Dusk = {
-	Backdrop = { Top = rgb(18, 24, 50), Mid = rgb(64, 58, 108), Low = rgb(206, 120, 92), Far = rgb(36, 46, 78), Trees = rgb(20, 28, 46), Near = rgb(11, 15, 26) },
 	Scenes = {
 		Land = { Top = rgb(52, 56, 104), Mid = rgb(150, 92, 124), Low = rgb(250, 170, 104), Far = rgb(62, 92, 92), Near = rgb(30, 58, 58), Disc = rgb(255, 226, 150), DiscAt = { 0.22, 0.6 }, DiscSize = 0.5, Hills = 0.66 },
 		Flying = { Top = rgb(20, 28, 64), Mid = rgb(48, 78, 136), Low = rgb(132, 164, 208), Far = rgb(44, 66, 110), Near = rgb(26, 42, 78), Disc = rgb(255, 244, 214), DiscAt = { 0.76, 0.3 }, DiscSize = 0.34, Hills = 0.36, Clouds = true },

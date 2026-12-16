@@ -20,17 +20,12 @@ return {
 
 	Attributes = { Animal = "Animal", Xp = "EvoXp", Goal = "EvoNeed" }, -- player attributes (EvolveService / GrowService write them)
 
-	-- Behind a screen that owns the whole screen: dusk falls over the game, the moon and hills rise, fireflies drift
-	Backdrop = {
-		Shade = 0.06, Time = 0.35,
-		Stars = { Count = 22, Size = { 8, 20 }, Low = 0.52 }, -- Low = the share of the height stars stay above
-		Moon = { X = 0.84, Y = 150, Size = 150, Glow = 460, GlowTr = 0.62, Rise = 120 },
-		Far = { High = 250, Rise = 200 }, -- the hill behind the cards
-		Trees = { High = 96, Tile = 384, Lift = 12, Rise = 260 }, -- the tree line and the near hill stand IN FRONT of the cards
-		Near = { High = 60 },
-		Fireflies = 18,
-		Flare = { Size = 900, From = 0.2, Time = 0.55, Tr = 0.35 }, -- the lantern light when a card is picked
-		Comet = { Long = 190, Thick = 4, From = { 0.2, 90 }, Move = { 420, 150 }, Time = 0.7, Wait = 0 }, -- a shooting star crosses the sky
+	-- Behind a screen that owns the whole screen: a plain dim over the live game, so you still see what is going on
+	-- (Preston 2026-12-15: "just have a normal background ... where you can see whats going on"). Shade = transparency
+	-- top -> middle -> bottom: a little darker under the title and the buttons, lightest in the middle
+	Dim = {
+		Shade = { { 0, 0.3 }, { 0.5, 0.55 }, { 1, 0.35 } }, Time = 0.3,
+		Flare = { Size = 900, From = 0.2, Time = 0.55, Tr = 0.45 }, -- the soft light behind the picked card
 	},
 
 	-- The XP strip: hangs on the bottom edge, centred (between a phone's thumbstick and jump button)
@@ -51,7 +46,7 @@ return {
 
 	-- The evolve choice: a row of camp cards under a moon that wanes with the time
 	Evolve = {
-		Title = { Word = "Pick your next animal", Y = 26, W = 700, H = 56, Size = 46, Drop = 4, Enter = -170 },
+		Title = { Word = "Pick your next animal", Y = 26, W = 700, H = 52, Size = 42, Drop = 4, Enter = -170 },
 		Clock = { Y = 92, W = 118, H = 48, Moon = 30, MoonX = 30, NumX = 78, Size = 30 },
 		Phone = { Title = { X = -40, Y = 12, Size = 32, W = 420 }, Clock = { X = 266, Y = 14 }, Top = 72, Foot = 60 }, -- one row on a low stage
 		Late = 5, -- seconds left when the clock turns red and ticks
@@ -67,6 +62,10 @@ return {
 		Button = { X = 14, Y = 412, H = 54, Size = 27, Word = "Become %s" },
 		Edge = { Thick = 4, Hover = 0.45 }, -- the Sun outline: faint under the pointer, solid on the card you picked
 		Feel = { grow = 1.04, press = 0.96, lift = 10 },
+		Guard = 0.45, -- seconds the cards ignore presses after the screen opens: a tap already down cannot pick for you
+		-- the card the timer will choose (EvolveService: the left one) says so; in the last seconds it counts down
+		Auto = { Word = "Auto-pick", Late = "Auto-pick in %d", X = 24, Y = 24, H = 30, Size = 15, Pad = 12, Kick = 3 },
+		Key = { Size = 18, W = 30, Pad = 12 }, -- the number key chip on each button (keyboard players: 1, 2, 3)
 		Deal = { Y = 720, Tilt = 9, First = 0.1, Gap = 0.09 },
 		Pick = { Scale = 1.12, Y = -16, Kick = 4, Hold = 0.95, Fall = 760, Tilt = 12, Sink = 0.5,
 			Throw = { Count = 12, Size = 40, Reach = 330, Time = 0.8 }, Flies = { Count = 14, Size = 30, Reach = 420, Time = 0.9 } },

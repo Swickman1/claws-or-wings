@@ -1,13 +1,16 @@
 --[[
-	Evolve - the evolve choice, methods mixed into Look: dusk falls over the game and a row of camp cards (one per
-	animal offered) is dealt up from behind the hills, under a moon that wanes with the time. Numbers:
+	Evolve - the evolve choice, methods mixed into Look: a plain dim falls over the live game and a row of camp cards
+	(one per animal offered) is dealt up from below, beside a moon clock that wanes with the time. The card the timer
+	will choose says "Auto-pick"; number keys pick on a keyboard, a gamepad starts on the first card. Numbers:
 	InterfaceConfig.Evolve; the look: HudStyles.
 	  look:Evolve(options, current, left, seconds)   options = AnimalConfig entries, current = the animal you are,
 	                                                 left = seconds still on the clock, seconds = the whole choice
 	  look:Clock(left)                               the host calls it every frame while the choice is open
 	  look:Picked(id)                                that card wins: the others sink behind the hills, then the screen closes
 ]]
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local AnimalConfig = require(ReplicatedStorage.Shared.Config.AnimalConfig)
 local Config = require(ReplicatedStorage.Shared.Config.InterfaceConfig)
@@ -18,6 +21,7 @@ local Styles = require(script.Parent.HudStyles)
 local V, px = Vector2.new, Kit.Px
 local MID, FULL, CENTRE = V(0.5, 0.5), UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5)
 local C, S = LookConfig.Color, LookConfig.Shape
+local KEYS = { Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three, Enum.KeyCode.Four }
 
 local E = {}
 
@@ -41,12 +45,17 @@ function E:Evolve(options, current, left: number, seconds: number)
 	local kit, G = self.Kit, Config.Evolve
 	if self.Choice then
 		self.Choice.Root:Destroy()
+		if self.Choice.Keys then
+			self.Choice.Keys:Disconnect()
+		end
 	end
 	self:Stow(true)
 	self.Host.Alone(true)
 	local low = self.Host.Height < Config.Height -- a phone: the title and the clock share one row
 	local root = kit:Box(self.Layer, 0, 0, { size = FULL, z = 20, name = "Evolve" })
-	local back = Styles.Backdrop(kit, root, self.Host)
+	local opened = os.clock()
+	local back = Styles.Dim(kit, root)
+	local keyboard = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
 
 	local T, P = G.Title, G.Phone
 	local head = kit:Box(root, 0, 0, { size = UDim2.new(1, 0, 0, G.Card.Top), z = 6, name = "Head" })
@@ -88,7 +97,8 @@ function E:Evolve(options, current, left: number, seconds: number)
 		kit:Text(card, animal.ability, "Display", self:Small(G.Ability.Size), C.Paper, K.W - 2 * G.Ability.X, G.Ability.High, { pos = px(G.Ability.X, G.Ability.Y), z = 8, fit = true, name = "Ability" })
 		kit:Text(card, string.format(G.Eats.Word, string.lower(animal.eats)), "Small", self:Small(G.Eats.Size), C.Paper, K.W - 2 * G.Eats.X, G.Eats.High,
 			{ pos = px(G.Eats.X, G.Eats.Y), z = 8, fit = true, tr = G.Eats.Tr, name = "Eats" })
-		local lit = Styles.Button(kit, card, K.W - 2 * G.Button.X, G.Button.H, px(G.Button.X, G.Button.Y), string.format(G.Button.Word, animal.name), self:Small(G.Button.Size), 8)
+		local lit = Styles.Button(kit, card, K.W - 2 * G.Button.X, G.Button.H, px(G.Button.X, G.Button.Y), string.format(G.Button.Word, animal.name), self:Small(G.Button.Size), 8,
+			if keyboard and KEYS[i] then tostring(i) else nil)
 		local edge = Instance.new("UIStroke")
 		edge.Color, edge.Thickness, edge.Transparency, edge.Parent = C.Sun, G.Edge.Thick, 1, kit:Box(card, 0, 0, { size = FULL, corner = S.Card, z = 10, name = "Edge" })
 
@@ -102,6 +112,10 @@ function E:Evolve(options, current, left: number, seconds: number)
 			m:To({ Rot = if on then 0 else tilt }) -- a card straightens up when you look at it
 			artMover:To({ Scale = if on then G.Art.Hover.Scale else 1, Rot = if on then G.Art.Hover.Rot else 0 })
 		end })
+		button.Interactable = false -- a press already down when the screen opened cannot pick
+		task.delay(G.Guard, function()
+			button.Interactable = true
+		end)
 		m:Set({ Y = G.Deal.Y, Rot = tilt + G.Deal.Tilt * side }):To({ Y = 0, Rot = tilt }, wait)
 		task.delay(wait, function()
 			if card.Parent then
@@ -111,8 +125,32 @@ function E:Evolve(options, current, left: number, seconds: number)
 		cards[animal.id] = { Slot = slot, Fit = fit, Mover = m, Button = button, Lantern = lantern, Lit = lit, Edge = edge, Sway = Styles.Sway(slot, i),
 			Role = role, Side = side }
 	end
+	-- the card the timer will choose (the server takes the left one) says so
+	local auto
+	if n > 1 then
+		local A = G.Auto
+		local pill = kit:Fill(cards[options[1].id].Slot:FindFirstChild("Card"), 0, A.H, C.Deep, { pos = px(A.X, A.Y), corner = 0, tr = 0.25, z = 9, name = "Auto" })
+		pill.AutomaticSize = Enum.AutomaticSize.X
+		local pad = Instance.new("UIPadding")
+		pad.PaddingLeft, pad.PaddingRight, pad.Parent = UDim.new(0, A.Pad), UDim.new(0, A.Pad), pill
+		local word = kit:Text(pill, A.Word, "Display", self:Small(A.Size), C.Paper, 0, A.H, {})
+		word.AutomaticSize = Enum.AutomaticSize.X
+		auto = { Pill = pill, Word = word, Mover = kit:Mover(pill) }
+	end
+	local keys
+	if keyboard then
+		keys = UserInputService.InputBegan:Connect(function(input, used)
+			local i = table.find(KEYS, input.KeyCode)
+			if not used and i and options[i] and os.clock() - opened >= G.Guard then
+				self.Host.Pick(options[i].id)
+			end
+		end)
+	end
+	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
+		GuiService.SelectedObject = cards[options[1].id].Button
+	end
 	self.Choice = { Root = root, Back = back, Clock = clock, ClockMover = kit:Mover(clock.Holder), HeadMover = headMover,
-		Cards = cards, Seconds = seconds, Shown = -1, Done = false }
+		Cards = cards, Seconds = seconds, Shown = -1, Done = false, Auto = auto, Keys = keys }
 	self:Play("Open")
 	self:Clock(left)
 end
@@ -133,6 +171,11 @@ function E:Clock(left: number)
 		c.Clock.Late()
 		c.ClockMover:Kick({ Scale = 3 })
 		self:Play("Tick")
+		if c.Auto then
+			c.Auto.Word.Text = string.format(Config.Evolve.Auto.Late, whole)
+			c.Auto.Pill.BackgroundColor3 = C.Berry
+			c.Auto.Mover:Kick({ Scale = Config.Evolve.Auto.Kick })
+		end
 	end
 end
 
@@ -142,6 +185,15 @@ function E:Picked(id: string)
 		return
 	end
 	c.Done = true
+	if c.Keys then
+		c.Keys:Disconnect()
+	end
+	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(c.Root) then
+		GuiService.SelectedObject = nil
+	end
+	if c.Auto then
+		c.Auto.Pill.Visible = false
+	end
 	local won = c.Cards[id]
 	for key, card in c.Cards do
 		card.Button:Destroy()
@@ -152,12 +204,11 @@ function E:Picked(id: string)
 			card.Slot.ZIndex = 6
 			Kit.Tween(card.Edge, 0.12, { Transparency = 0 })
 			card.Mover:To({ Scale = P.Scale, Y = P.Y, Rot = 0 }):Kick({ Scale = P.Kick })
-		else -- the others sink behind the tree line
+		else -- the others drop away
 			Kit.Tween(card.Slot, P.Sink, { Position = card.Slot.Position + px(0, P.Fall), Rotation = P.Tilt * card.Side }, "Quart", "In")
 		end
 	end
 	c.Back.Flare(won.Slot.Position, C.Sun)
-	c.Back.Comet()
 	kit:Scatter(c.Root, "glow", won.Slot.Position, { C.Firefly, C.Sun }, P.Flies, 44)
 	kit:Scatter(c.Root, won.Role.Throw, won.Slot.Position, { C.Paper, won.Role.Color:Lerp(C.Paper, 0.35) }, P.Throw, 45)
 	self:Play("Pick")
