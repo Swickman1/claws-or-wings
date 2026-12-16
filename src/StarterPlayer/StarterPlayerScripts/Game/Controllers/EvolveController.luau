@@ -77,6 +77,7 @@ function EvolveController.Start()
 			closed()
 		end
 	end)
+	-- taste-ok: one-client-connect never runs with InterfaceController: Start returns above while InterfaceConfig.NewUI
 	Net.Get("EvolveCancel"):Connect(function()
 		if offer then -- died while choosing: the cards go without a pick
 			view:Close()

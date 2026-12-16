@@ -49,8 +49,12 @@
 - `EvolveService`: Humanoid.Died while choosing clears the pending offer and fires `EvolveCancel` (client closes the
   cards). `ReadyToEvolve` stays true, so GrowService skips the death drop and the new body gets a fresh 20 s offer.
   Playtested: killed at 1 s, respawned at 4.3 s, evolved at 24.3 s (the old offer's 21 s deadline did nothing).
-- TODO (new UI): `InterfaceController` doesn't listen to `EvolveCancel` yet. Its cards stay up while dead, then
-  the fresh offer replaces them on respawn. A pick made while dead is ignored by the server.
+- Offer ids (Codex's replay bug): each `EvolveOffer` carries `Id` (server counter); `EvolveChoose` is
+  `{ OfferId, Animal }` and the server drops a pick whose OfferId isn't the open offer's. Playtested: offer 1
+  (Rabbit,Sparrow), died, offer 2 (Rabbit,Sparrow), pick sent with OfferId 1 -> still Mouse; a real
+  `InterfaceController.Pick` on offer 2 -> Sparrow. Saved v26.
+- `InterfaceController` now listens to `EvolveCancel` -> `look:Withdraw()` (all cards sink, no winner). Playtested:
+  cards gone 1 s after death.
 
 ## 2026-12-15: the look (Preston's correction)
 - Preston: "I didnt mean just copy hide and seeks style this game should have a completley unique simplistic wildlife

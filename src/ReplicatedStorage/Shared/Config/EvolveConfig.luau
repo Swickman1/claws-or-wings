@@ -13,8 +13,8 @@ local rgb = Color3.fromRGB
 
 return {
 	Bridges = {
-		"EvolveOffer", -- server -> client { Options = { id }, Deadline = server time }
-		"EvolveChoose", -- client -> server { Id = id }
+		"EvolveOffer", -- server -> client { Id = offer number, Options = { id }, Deadline = server time }
+		"EvolveChoose", -- client -> server { OfferId = that offer's Id, Animal = id }; a stale OfferId is dropped
 		"EvolveDone", -- server -> client { From = id, To = id }
 		"EvolveReady", -- client -> server {}: resend my open offer (the screen loaded after it was sent)
 		"EvolveCancel", -- server -> client {}: the open offer is void (died while choosing), close the cards
