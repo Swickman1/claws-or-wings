@@ -288,3 +288,9 @@ Full notes and playtest results are in `docs/GAMEPLAY.md`.
   the Roblox 3D importer + an Animator path. TODO once both dinos are approved: tier 7 in AnimalConfig, import, clips.
 - Gotchas: loft rings need parallel transport; Generated coords (scaled by the bbox) keep procedural skin stuck to a
   deforming mesh; turn the Jaw bone's deform off before auto weights when the jaw is a separate mesh.
+- v2 (same day): Chandler rejected v1's look ("should be leveraging rook's building skills ... semi-realistic";
+  animations approved). Rebuilt on Rook's lightkit painter + an all-quad cage over a detailed sculpt, rendered in a
+  photo sky / scanned ground. Paid image-to-3D (Meshy) was declined by Chandler: stay on scripted builds.
+  Gotchas: QuadriFlow collapsed the tail (use a voxel cage); a lid ring must be perpendicular to the gaze or it buries
+  the eye; the lower jaw must sit inside the upper lip line or it reads as a sausage; toe curl must ease in slower
+  than the foot lift or claws clip the ground.

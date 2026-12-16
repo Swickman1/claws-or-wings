@@ -17,3 +17,7 @@ roblox.yml
 
 # luau-lsp sourcemap (tools/typecheck.js rebuilds it)
 sourcemap.json
+
+# CC0 Poly Haven sky/ground for the dino renders: sh art/dinos/env/fetch_env.sh
+art/dinos/env/*.hdr
+art/dinos/env/*.jpg

@@ -71,7 +71,8 @@ def gait_foot(t, speed, T, D, phase, lift, curl, c=0.1):
     e = w * w * (3 - 2 * w)
     y = y_k + speed * T * e
     z = lift * math.sin(math.pi * w) ** 1.3
-    return Vector((0, y, z)), -curl * math.sin(math.pi * w)
+    # the toe curl eases in slower than the lift, so the claws never dip into the ground at toe-off
+    return Vector((0, y, z)), -curl * math.sin(math.pi * w) ** 2.5
 
 
 def locomotion(t, speed, T, D, lift, curl, low, bob, run):
