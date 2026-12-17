@@ -1,6 +1,11 @@
 
 # Claws or Wings: notes (Rook)
 
+> **SHELVED 2026-12-17.** Chandler: "we are going to restart the game and do something else, can we scrap this
+> project". All work stopped. Final state = `main` at 4997fc3 (T-Rex v3, Pteranodon v3, fly-or-die gameplay,
+> place 134644699150330 "fly or die"). Nothing was deleted: repo, branches and the Roblox place are kept until
+> Chandler confirms deletion.
+
 ## 2026-12-15: kit scaffold, evolve cards, XP bar
 - The project folder is now a RobloxKit game (`new.js`, systems UiPack, Audio, Hud + core). Place "fly or die"
   134644699150330, owner user 10093357044. Serve 35642, sync 35643.
