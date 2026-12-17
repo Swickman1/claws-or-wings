@@ -45,17 +45,21 @@ def frame(t):
     return side, nrm
 
 
-def loft(name, pts, ring=28, cap=True, prof=None):
+def loft(name, pts, ring=28, cap=True, prof=None, planar_y=False):
     """pts: list of (Vector centre, half-width, half-height). Rings swept along the polyline: ellipses, or the
     cross-section prof(theta) -> (x, z) in unit space (boxy skull / jaw sections)."""
     bm = bmesh.new()
     rings = []
     n = len(pts)
     side = None
-    for i, (p, w, h) in enumerate(pts):
+    for i, pt in enumerate(pts):
+        p, w, h = pt[:3]
+        kb = pt[3] if len(pt) > 3 else (1.0 if prof else 0.0)
         a = pts[max(i - 1, 0)][0]
         b = pts[min(i + 1, n - 1)][0]
         t = (b - a).normalized()
+        if planar_y:  # sections in y = const planes: rings can't overlap on the inside of a bend (the neck)
+            t = Vector((0, 1, 0))
         if side is None:
             side, nrm = frame(t)
         else:  # parallel transport: no ring-to-ring twist where the path turns vertical
@@ -64,7 +68,10 @@ def loft(name, pts, ring=28, cap=True, prof=None):
         verts = []
         for k in range(ring):
             th = 2 * math.pi * k / ring
-            cx, cz = prof(th) if prof else (math.cos(th), math.sin(th))
+            cx, cz = math.cos(th), math.sin(th)
+            if prof and kb > 0:
+                px, pz = prof(th)
+                cx, cz = cx + (px - cx) * kb, cz + (pz - cz) * kb
             verts.append(bm.verts.new(p + side * (w * cx) + nrm * (h * cz)))
         rings.append(verts)
     for i in range(n - 1):
@@ -189,24 +196,30 @@ def fillet(ob, iters=60, concave=0.6, convex=0.04):
 
 V = lambda x, y, z: Vector((x, y, z))
 
-# ------------------------------------------------------------------ anatomy (y forward, z up) - semi-realistic pass v2
-# Proportions from Tyrannosaurus skeletal reconstructions: a deep, broad-backed skull (~1/8 of body length, eyes facing
-# forward), a thick S-curved neck, a deep barrel chest, very heavy drumstick thighs and a long tail held level.
-SPINE = [  # y, z, half-width, half-height: tail tip -> neck
-    (-7.25, 2.05, 0.05, 0.05), (-6.7, 2.2, 0.1, 0.11), (-5.9, 2.45, 0.18, 0.21), (-5.0, 2.78, 0.27, 0.32),
-    (-4.1, 3.05, 0.39, 0.45), (-3.2, 3.3, 0.53, 0.6), (-2.3, 3.5, 0.69, 0.78), (-1.4, 3.62, 0.83, 0.92),
-    (-0.5, 3.64, 0.88, 0.97), (0.4, 3.53, 0.98, 1.12), (1.2, 3.44, 0.93, 1.1), (1.9, 3.42, 0.8, 0.95),
-    (2.5, 3.56, 0.66, 0.8), (3.0, 3.8, 0.58, 0.68), (3.45, 4.05, 0.53, 0.62),
+# ------------------------------------------------------------------ anatomy (y forward, z up) - v3, fitted to Chandler's reference
+# Reference (2026-12-16, a feathered semi-realistic T. rex painting): a SHORT, DEEP, blunt head with orange brow bosses,
+# carried on a short thick S-curved neck that flows straight into the skull (no collar); a deep barrel chest and
+# sagging belly in front of the legs, the underside rising sharply behind huge drumstick thighs; a long slender tail.
+# The whole body is ONE loft from tail tip to snout: the sections blend from round (k=0) to the boxy skull (k=1), so
+# the neck becomes the head with no seam. The lower jaw is its own mesh hinged under the back of the skull.
+TRUNK = [  # y, z centre, half-width, half-height, k (0 = round body section, 1 = skull section)
+    (-7.25, 2.05, 0.04, 0.045, 0), (-6.7, 2.2, 0.08, 0.09, 0), (-5.9, 2.45, 0.14, 0.17, 0), (-5.0, 2.78, 0.22, 0.27, 0),
+    (-4.1, 3.05, 0.31, 0.38, 0), (-3.2, 3.32, 0.42, 0.5, 0), (-2.3, 3.55, 0.57, 0.65, 0), (-1.4, 3.73, 0.74, 0.82, 0),
+    (-0.6, 3.72, 0.86, 0.97, 0), (0.2, 3.55, 0.96, 1.2, 0), (0.9, 3.36, 1.0, 1.28, 0), (1.55, 3.32, 0.92, 1.17, 0),
+    (2.1, 3.48, 0.74, 0.94, 0),
+    # neck: short, thick, rising steeply into the back of the skull
+    (2.55, 3.8, 0.64, 0.86, 0.0), (2.95, 4.12, 0.6, 0.76, 0.35),  # deep throat, one line from chest to jaw
+    # head (the skull above the mouth line): 1.65 m, broad behind the eyes, deep, blunt snout, held above the back
+    (3.13, 4.28, 0.66, 0.67, 0.6), (3.3, 4.42, 0.68, 0.58, 0.85), (3.64, 4.4, 0.65, 0.55, 1), (4.03, 4.34, 0.54, 0.52, 1), (4.36, 4.27, 0.44, 0.48, 1),
+    (4.64, 4.2, 0.36, 0.42, 1), (4.83, 4.14, 0.27, 0.33, 1), (4.94, 4.1, 0.12, 0.16, 1),
 ]
-SKULL = [
-    (3.35, 4.16, 0.52, 0.56), (3.72, 4.15, 0.66, 0.58), (4.1, 4.06, 0.54, 0.51), (4.5, 3.99, 0.41, 0.46),
-    (4.85, 3.93, 0.33, 0.42), (5.15, 3.87, 0.28, 0.36), (5.36, 3.81, 0.21, 0.28), (5.47, 3.78, 0.09, 0.13),
+SNOUT_Y = 4.94
+SKULL = [r[:4] for r in TRUNK if r[4] >= 0.85]
+JAW = [  # deep at the back, tucked inside the upper lip line
+    (3.3, 3.74, 0.47, 0.29), (3.68, 3.7, 0.43, 0.31), (4.07, 3.7, 0.35, 0.26), (4.46, 3.72, 0.27, 0.21),
+    (4.74, 3.74, 0.2, 0.16), (4.92, 3.76, 0.09, 0.09),
 ]
-JAW = [
-    (3.5, 3.46, 0.4, 0.23), (3.85, 3.44, 0.4, 0.25), (4.2, 3.45, 0.33, 0.22), (4.6, 3.48, 0.26, 0.19),
-    (4.95, 3.51, 0.21, 0.16), (5.24, 3.53, 0.16, 0.12), (5.39, 3.55, 0.08, 0.07),
-]
-HINGE = V(0, 3.62, 3.56)
+HINGE = V(0, 3.35, 3.92)
 
 
 def skull_prof(th):
@@ -223,21 +236,6 @@ def jaw_prof(th):
     return x, math.copysign(abs(sn) ** 0.9, sn)
 
 
-def skull_x(y, z):
-    """half-width of the skull loft surface at (y, z)"""
-    zc, w, h = interp(SKULL, y)
-    u = min(abs(z - zc) / h, 0.999)
-    sn = u ** (1 / 0.9)
-    x = (1 - sn * sn) ** 0.5
-    return w * x ** 0.75 * (1 - 0.32 * sn ** 1.6 if z > zc else 1.0)
-
-
-_EY, _EZ = 3.99, 4.3
-EYE = lambda s: V(s * (skull_x(_EY, _EZ) - 0.03), _EY, _EZ)
-EYE_R = 0.088
-EYE_OUT = 55  # degrees the gaze turns out from straight ahead, so the iris reads from the side  # the eyeball bulges out of the skull side, under the brow
-
-
 def interp(table, y):
     ys = [r[0] for r in table]
     i = max(0, min(len(ys) - 2, int(np.searchsorted(ys, y)) - 1))
@@ -248,18 +246,36 @@ def interp(table, y):
 
 skull_at = lambda y: interp(SKULL, y)
 jaw_at = lambda y: interp(JAW, y)
-spine_at = lambda y: interp(SPINE, y)
+trunk_at = lambda y: interp([r[:4] for r in TRUNK], y)
+
+
+def skull_x(y, z):
+    """half-width of the skull section surface at (y, z)"""
+    zc, w, h = skull_at(y)
+    u = min(abs(z - zc) / h, 0.999)
+    sn = u ** (1 / 0.9)
+    x = (1 - sn * sn) ** 0.5
+    return w * x ** 0.75 * (1 - 0.32 * sn ** 1.6 if z > zc else 1.0)
+
+
+_EY, _EZ = 3.75, 4.64
+EYE = lambda s: V(s * (skull_x(_EY, _EZ) - 0.04), _EY, _EZ)  # the eyeball bulges out of the skull side, under the brow
+EYE_R = 0.1
+EYE_OUT = 72  # degrees the gaze turns out from straight ahead, so the iris reads from the side
+NOSTRIL = lambda s: V(s * (skull_x(4.78, 4.25) - 0.01), 4.78, 4.25)
+TEETH_UP = (3.7, 4.85)
+TEETH_LO = (3.75, 4.8)
 
 XL = 0.9  # leg line (half the stance width)
 
 
 def leg_pts(s):
-    return [
-        (V(s * 0.25, -0.5, 3.65), 0.3, 0.4), (V(s * 0.55, -0.45, 3.5), 0.52, 0.7),
-        (V(s * (XL - 0.06), -0.22, 3.0), 0.6, 0.74), (V(s * XL, 0.02, 2.5), 0.55, 0.62),
-        (V(s * XL, 0.2, 2.12), 0.41, 0.45), (V(s * XL, 0.3, 1.9), 0.33, 0.34), (V(s * XL, 0.12, 1.55), 0.31, 0.32),
-        (V(s * XL, -0.12, 1.25), 0.25, 0.26), (V(s * XL, -0.33, 0.98), 0.19, 0.2),
-        (V(s * XL, -0.56, 0.72), 0.15, 0.16), (V(s * XL, -0.43, 0.45), 0.13, 0.135), (V(s * XL, -0.28, 0.17), 0.14, 0.115),
+    return [  # a huge drumstick thigh standing proud of the body, then shin, metatarsus
+        (V(s * 0.25, -0.5, 3.65), 0.3, 0.4), (V(s * 0.57, -0.45, 3.5), 0.58, 0.78),
+        (V(s * (XL - 0.04), -0.2, 3.0), 0.67, 0.84), (V(s * XL, 0.03, 2.5), 0.59, 0.67),
+        (V(s * XL, 0.2, 2.12), 0.43, 0.47), (V(s * XL, 0.3, 1.9), 0.34, 0.35), (V(s * XL, 0.12, 1.55), 0.32, 0.33),
+        (V(s * XL, -0.12, 1.25), 0.26, 0.27), (V(s * XL, -0.33, 0.98), 0.2, 0.21),
+        (V(s * XL, -0.56, 0.72), 0.16, 0.17), (V(s * XL, -0.43, 0.45), 0.14, 0.14), (V(s * XL, -0.28, 0.17), 0.15, 0.12),
     ]
 
 
@@ -268,37 +284,40 @@ BALL = lambda s: V(s * XL, -0.28, 0.16)
 
 def toes(s):
     b = BALL(s)
-    return [  # (points, claw tip)
-        ([(b, 0.13, 0.1), (V(s * XL, 0.15, 0.1), 0.1, 0.085), (V(s * XL, 0.52, 0.075), 0.07, 0.06)], V(s * XL, 0.72, 0.02)),
-        ([(b + V(-s * 0.05, 0, 0), 0.11, 0.09), (V(s * (XL - 0.12), 0.1, 0.09), 0.085, 0.075), (V(s * (XL - 0.18), 0.36, 0.07), 0.06, 0.055)], V(s * (XL - 0.2), 0.53, 0.02)),
-        ([(b + V(s * 0.05, 0, 0), 0.11, 0.09), (V(s * (XL + 0.13), 0.1, 0.09), 0.085, 0.075), (V(s * (XL + 0.19), 0.34, 0.07), 0.06, 0.055)], V(s * (XL + 0.22), 0.5, 0.02)),
+    return [  # (points, claw tip): big three-toed feet
+        ([(b, 0.14, 0.11), (V(s * XL, 0.17, 0.1), 0.11, 0.09), (V(s * XL, 0.56, 0.075), 0.075, 0.065)], V(s * XL, 0.77, 0.02)),
+        ([(b + V(-s * 0.05, 0, 0), 0.12, 0.1), (V(s * (XL - 0.13), 0.11, 0.09), 0.09, 0.08), (V(s * (XL - 0.2), 0.39, 0.07), 0.065, 0.06)], V(s * (XL - 0.23), 0.57, 0.02)),
+        ([(b + V(s * 0.05, 0, 0), 0.12, 0.1), (V(s * (XL + 0.14), 0.11, 0.09), 0.09, 0.08), (V(s * (XL + 0.21), 0.37, 0.07), 0.065, 0.06)], V(s * (XL + 0.25), 0.54, 0.02)),
     ]
 
 
+ARM = lambda s, x, y, z: V(s * (x + 0.08), y + 0.28, z + 0.12)  # small arms hanging from the front of the chest, below it
+
+
 def arm_pts(s):
-    return [(V(s * 0.58, 1.72, 2.85), 0.15, 0.16), (V(s * 0.66, 1.9, 2.6), 0.12, 0.13), (V(s * 0.72, 2.07, 2.35), 0.085, 0.09),
-            (V(s * 0.7, 2.3, 2.4), 0.08, 0.075), (V(s * 0.67, 2.48, 2.44), 0.07, 0.065)]
+    return [(ARM(s, 0.58, 1.72, 2.85), 0.16, 0.17), (ARM(s, 0.66, 1.9, 2.6), 0.13, 0.14), (ARM(s, 0.72, 2.07, 2.35), 0.09, 0.095),
+            (ARM(s, 0.7, 2.3, 2.4), 0.08, 0.075), (ARM(s, 0.67, 2.48, 2.44), 0.07, 0.065)]
 
 
 def fingers(s):
-    w = V(s * 0.67, 2.48, 2.44)
+    w = ARM(s, 0.67, 2.48, 2.44)
     # thick enough to survive the 5 cm voxel cage, or the claws float off the hand
-    return [([(w, 0.06, 0.055), (V(s * 0.63, 2.62, 2.4), 0.05, 0.046)], V(s * 0.62, 2.74, 2.33)),
-            ([(w, 0.06, 0.055), (V(s * 0.73, 2.61, 2.39), 0.048, 0.045)], V(s * 0.74, 2.72, 2.32))]
+    return [([(w, 0.06, 0.055), (ARM(s, 0.63, 2.62, 2.4), 0.05, 0.046)], ARM(s, 0.62, 2.74, 2.33)),
+            ([(w, 0.06, 0.055), (ARM(s, 0.73, 2.61, 2.39), 0.048, 0.045)], ARM(s, 0.74, 2.72, 2.32))]
 
 
 def on_back(y, x_off, sink=0.03):
-    """a point on the top of the body / neck at y, x_off to the side"""
-    zc, w, h = spine_at(y) if y < 3.3 else skull_at(y)
+    """a point on the top of the body / neck / skull at y, x_off to the side"""
+    zc, w, h = trunk_at(y)
     u = min(abs(x_off) / max(w, 1e-3), 0.95)
     return V(x_off, y, zc + h * math.sqrt(1 - u * u) - sink)
 
 
 # ------------------------------------------------------------------ body (high-res sculpt)
-parts = [loft("Spine", [(V(0, y, z), w, h) for y, z, w, h in SPINE]),
-         loft("Skull", [(V(0, y, z), w, h) for y, z, w, h in SKULL], ring=40, prof=skull_prof)]
+parts = [loft("Trunk", [(V(0, y, z), w, h, k) for y, z, w, h, k in TRUNK], ring=40, prof=skull_prof, planar_y=True)]
 claw_tips = []
 rng = np.random.default_rng(11)
+brow_pts = {}
 for s in (1, -1):
     parts.append(loft("Leg", leg_pts(s)))
     for pts, tip in toes(s):
@@ -310,51 +329,61 @@ for s in (1, -1):
         claw_tips.append((pts[-1][0], tip, pts[-1][1] * 0.95))
     e = EYE(s)
     parts += [
-        # skull: jaw muscles behind the eye, brow + postorbital boss over it, lacrimal ridge in front, cheek (jugal)
-        blob("Jowl", V(s * 0.46, 3.6, 4.02), (0.14, 0.32, 0.3)),
-        blob("Brow", e + V(-s * 0.01, -0.02, 0.115), (0.11, 0.24, 0.065), (0.12, 0, 0)),
-        blob("Postorbital", e + V(-s * 0.05, -0.17, 0.13), (0.09, 0.1, 0.09)),
-        blob("Lacrimal", V(s * 0.29, 4.24, 4.44), (0.09, 0.2, 0.07), (0.1, 0, 0)),
-        blob("Cheek", V(s * 0.52, 3.75, 3.86), (0.13, 0.36, 0.19)),
+        # skull: big jaw muscles behind the eye that roll straight into the neck, cheek (jugal), a jowl that swallows
+        # the back of the lower jaw so throat -> jaw reads as one surface
+        blob("Temporal", V(s * 0.44, 3.25, 4.48), (0.25, 0.52, 0.38), (0.15, 0, 0)),
+        blob("Jowl", V(s * 0.4, 3.32, 3.84), (0.14, 0.4, 0.2), (-0.15, 0, 0)),
+        blob("Cheek", V(s * 0.54, 3.68, 4.1), (0.13, 0.36, 0.2)),
+        blob("Brow", e + V(-s * 0.01, 0.0, 0.115), (0.1, 0.24, 0.07), (0.12, 0, 0)),
+        blob("UpperLid", e + V(s * 0.015, 0.0, EYE_R * 0.72), (0.075, 0.13, 0.05)),
         # upper lip: a slim lip line over the tooth row
-        *[blob("Lip", V(s * skull_at(y)[1] * 0.7, y, skull_at(y)[0] - skull_at(y)[2] * 0.82), (0.05, 0.12, 0.06))
-          for y in np.arange(3.9, 5.36, 0.1)],
+        *[blob("Lip", V(s * skull_at(y)[1] * 0.7, y, skull_at(y)[0] - skull_at(y)[2] * 0.82), (0.05, 0.11, 0.06))
+          for y in np.arange(3.6, SNOUT_Y - 0.06, 0.08)],
         # body muscles: shoulder, quadriceps + hamstring on the thigh, calf, the tail-pulling caudofemoralis
-        blob("Shoulder", V(s * 0.47, 1.62, 3.4), (0.45, 0.6, 0.5)),
-        blob("Quad", V(s * (XL + 0.1), 0.12, 2.75), (0.22, 0.34, 0.62), (0.4, 0, 0)),
-        blob("Hamstring", V(s * (XL + 0.05), -0.48, 2.95), (0.24, 0.34, 0.6), (0.2, 0, 0)),
-        blob("Calf", V(s * (XL + 0.02), -0.02, 1.42), (0.2, 0.28, 0.42), (-0.6, 0, 0)),
-        blob("Caudofemoralis", V(s * 0.4, -1.4, 3.2), (0.32, 1.05, 0.5), (0.05, 0, 0)),
-        blob("Throat", V(s * 0.15, 3.05, 3.28), (0.3, 0.55, 0.24), (-0.35, 0, 0)),
+        blob("Shoulder", V(s * 0.5, 1.65, 3.5), (0.42, 0.55, 0.5)),
+        blob("Quad", V(s * (XL + 0.12), 0.14, 2.78), (0.27, 0.42, 0.72), (0.4, 0, 0)),
+        blob("Hamstring", V(s * (XL + 0.06), -0.5, 2.98), (0.3, 0.42, 0.7), (0.2, 0, 0)),
+        blob("Calf", V(s * (XL + 0.02), -0.02, 1.42), (0.24, 0.3, 0.48), (-0.6, 0, 0)),
+        blob("Caudofemoralis", V(s * 0.36, -1.5, 3.3), (0.3, 1.0, 0.45), (0.08, 0, 0)),
     ]
-    # eyelid rim: a ring of small blobs round the socket
+    # rugose brow bosses (orange in the reference): a lumpy arc from in front of the eye over its top and behind it
+    bp = []
+    for k in range(18):
+        u = (k // 2) / 8
+        row = k % 2
+        c = e + V(-s * (0.02 + 0.03 * math.sin(math.pi * u) + 0.05 * row), 0.26 - 0.44 * u + 0.02 * row,
+                  0.11 + 0.06 * math.sin(math.pi * u) + 0.03 * row)
+        c += V(s * rng.uniform(-0.02, 0.02), rng.uniform(-0.03, 0.03), rng.uniform(-0.015, 0.02))
+        r = 0.045 + 0.03 * math.sin(math.pi * u) + rng.uniform(0, 0.02)
+        parts.append(blob("BrowBoss", c, (r, r * 1.1, r * 0.8)))
+        bp.append(c)
+    brow_pts[s] = np.array(bp)
+    # eyelid rim: a ring of small blobs round the visible front of the eyeball, perpendicular to the gaze (local +Y)
     for k in range(12):
         a = 2 * math.pi * k / 12
-        # a rim round the visible front of the eyeball: ring perpendicular to the gaze (eye local +Y)
         off = V(math.cos(a) * (EYE_R + 0.012), EYE_R * 0.45, math.sin(a) * (EYE_R + 0.012))
         off.rotate(Euler((0, 0, -math.radians(EYE_OUT) * s)))
         parts.append(blob("Lid", e + off, (0.03, 0.03, 0.026)))
-    # rugose bumps along the snout top and over the eye
-    for k in range(26):
-        y = rng.uniform(4.05, 5.2)
-        x = s * rng.uniform(0.04, 0.22)
-        parts.append(blob("Rugose", on_back(y, x, 0.02), (0.035 + rng.uniform(0, 0.03),) * 2 + (0.025,)))
+    # rugose bumps along the snout top
+    for k in range(22):
+        y = rng.uniform(3.75, SNOUT_Y - 0.12)
+        x = s * rng.uniform(0.04, 0.2)
+        parts.append(blob("Rugose", on_back(y, x, 0.02), (0.032 + rng.uniform(0, 0.028),) * 2 + (0.024,)))
 # two rows of osteoderm scutes down the neck, back and tail
 for side in (-1, 1):
-    y = 3.2
+    y = 2.9
     while y > -5.6:
         x = side * (0.1 + 0.04 * math.sin(y * 3.1))
         sz = 0.05 + 0.03 * min(1.0, max(0.0, (y + 5.6) / 4.0))
         parts.append(blob("Scute", on_back(y, x, 0.01), (sz * 0.9, sz * 1.3, sz * 0.7)))
         y -= 0.17 + 0.02 * math.sin(y * 7.0)
-parts.append(blob("NeckTop", V(0, 2.8, 4.05), (0.42, 0.6, 0.32), (-0.45, 0, 0)))
 hi = join(parts, "TRexBodyHi")
 remesh(hi, VOXEL, 8)
 
 jaw_hi = join([loft("Jaw", [(V(0, y, z), w, h) for y, z, w, h in JAW], ring=36, prof=jaw_prof)] +
-              [blob("LipL", V(s * jaw_at(y)[1] * 0.6, y, jaw_at(y)[0] + jaw_at(y)[2] * 0.8), (0.035, 0.12, 0.04))
-               for s in (1, -1) for y in np.arange(3.9, 5.3, 0.1)] +
-              [blob("Chin", V(0, 4.15, 3.3), (0.2, 0.5, 0.07))], "TRexJawHi")
+              [blob("LipL", V(s * jaw_at(y)[1] * 0.6, y, jaw_at(y)[0] + jaw_at(y)[2] * 0.8), (0.035, 0.11, 0.04))
+               for s in (1, -1) for y in np.arange(3.6, SNOUT_Y - 0.1, 0.08)] +
+              [blob("Chin", V(0, 4.05, 3.52), (0.2, 0.45, 0.07))], "TRexJawHi")
 remesh(jaw_hi, VOXEL * 0.8, 6)
 
 
@@ -370,7 +399,7 @@ def wrinkle(ob):
     no = no.reshape(n, 3)
     x, y, z = co.T
     warp = vnoise(co, 3.0, 21) * 0.4
-    throat = smooth(2.0, 2.4, y) * smooth(3.7, 3.3, y) * smooth(0.0, -0.5, no[:, 2])
+    throat = smooth(1.9, 2.3, y) * smooth(3.45, 3.1, y) * smooth(0.0, -0.5, no[:, 2])
     folds = smooth(0.55, 1.0, np.sin(y * 2 * math.pi / 0.16 + warp * 6) * 0.5 + 0.5) * throat
     flank = smooth(1.2, 1.5, y) * smooth(2.3, 1.9, y) * smooth(2.4, 2.9, z) * smooth(3.6, 3.2, z) * (np.abs(x) > 0.5)
     folds += 0.6 * smooth(0.6, 1.0, np.sin((y + 0.3 * z) * 2 * math.pi / 0.22 + warp * 5) * 0.5 + 0.5) * flank
@@ -379,10 +408,15 @@ def wrinkle(ob):
     d = -0.022 * folds + 0.012 * vnoise(co, 1.6, 23) + 0.006 * vnoise(co, 6.5, 24)
     if ob.name.startswith("TRexBody"):
         side = np.abs(x)
+        for sgn in (1, -1):  # knobbly rugose brow bosses
+            dmin = np.full(n, 9.0)
+            for c in brow_pts[sgn]:
+                dmin = np.minimum(dmin, np.linalg.norm(co - np.array(c), axis=1))
+            d += 0.03 * smooth(0.12, 0.04, dmin) * (np.abs(vnoise(co, 22.0, 51)) + 0.4 * vnoise(co, 45.0, 52))
         g = lambda yc, zc, ry, rz: np.exp(-(((y - yc) / ry) ** 2 + ((z - zc) / rz) ** 2))
-        d -= 0.055 * g(5.27, 3.97, 0.075, 0.045) * (side > 0.08) * (no[:, 0] * np.sign(x) > 0.2)   # nostrils
-        d -= 0.03 * g(4.58, 4.06, 0.28, 0.12) * (side > 0.2) * (no[:, 0] * np.sign(x) > 0.3)       # antorbital hollow
-        d -= 0.02 * g(3.72, 4.2, 0.14, 0.12) * (side > 0.3) * (no[:, 0] * np.sign(x) > 0.3)        # behind the eye
+        n_ = NOSTRIL(1)
+        d -= 0.055 * g(n_.y, n_.z, 0.07, 0.042) * (side > 0.08) * (no[:, 0] * np.sign(x) > 0.2)   # nostrils
+        d -= 0.03 * g(4.3, 4.35, 0.22, 0.1) * (side > 0.2) * (no[:, 0] * np.sign(x) > 0.3)        # antorbital hollow
     co += no * d[:, None]
     me.vertices.foreach_set("co", co.ravel())
     me.update()
@@ -430,6 +464,9 @@ def retopo(src, name, voxel):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(55), island_margin=0.004, area_weight=0.0, scale_to_bounds=False)
     bpy.ops.uv.seams_from_islands()
+    # re-unwrap every island angle-based: a planar Smart-UV island wrapping a curve (the neck) crushes the faces that
+    # sit edge-on to its projection, and the paint smears there into a dark "pit"
+    bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.004)
     bpy.ops.uv.pack_islands(rotate=True, margin=0.004)
     bpy.ops.object.mode_set(mode="OBJECT")
     # the render copy follows the sculpt: subdivide, then snap onto the high-res surface
@@ -449,22 +486,23 @@ jaw = retopo(jaw_hi, "TRexJaw", 0.035)
 # ------------------------------------------------------------------ teeth (hidden behind the lips when shut), claws, eyes
 teeth_up, teeth_lo = [], []
 for s in (1, -1):
-    y, i = 3.98, 0
-    while y < 5.3:
+    y, i = TEETH_UP[0], 0
+    while y < TEETH_UP[1]:
         zc, w, h = skull_at(y)
-        ln = 0.1 + 0.08 * math.sin(math.pi * min((y - 3.98) / 1.1, 1.0)) * (0.7 + 0.3 * ((i * 5 + (s > 0)) % 3) / 2)
+        span = TEETH_UP[1] - TEETH_UP[0]
+        ln = 0.1 + 0.09 * math.sin(math.pi * min((y - TEETH_UP[0]) / span, 1.0)) * (0.7 + 0.3 * ((i * 5 + (s > 0)) % 3) / 2)
         base = V(s * w * 0.66, y, zc - h * 0.68)
         teeth_up.append(cone("ToothU", base, base + V(s * 0.012, -0.03, -ln), 0.04 + 0.01 * (ln > 0.15), bend=0.02,
                              bend_dir=V(0, 1, 0)))
-        y += 0.115 + 0.015 * ((i * 3) % 2)
+        y += 0.1 + 0.012 * ((i * 3) % 2)
         i += 1
-    y = 4.02
-    while y < 5.25:
+    y = TEETH_LO[0]
+    while y < TEETH_LO[1]:
         zc, w, h = jaw_at(y)
-        ln = 0.08 + 0.05 * math.sin(math.pi * (y - 4.02) / 1.25)
+        ln = 0.08 + 0.05 * math.sin(math.pi * (y - TEETH_LO[0]) / (TEETH_LO[1] - TEETH_LO[0]))
         base = V(s * w * 0.66, y, zc + h * 0.55)
         teeth_lo.append(cone("ToothL", base, base + V(-s * 0.005, -0.025, ln), 0.034, bend=0.015, bend_dir=V(0, 1, 0)))
-        y += 0.12
+        y += 0.105
 claws_obs = [cone("Claw", a + (b - a).normalized() * -0.04, b, r, bend=0.03, bend_dir=V(0, 0, 1)) for a, b, r in claw_tips]
 teethU = join(teeth_up, "TeethUpper")
 teethL = join(teeth_lo, "TeethLower")
@@ -510,13 +548,13 @@ def cells(P, freq, seed):
 
 def scale_relief(P, N):
     """height 0..1: small pebbly scales everywhere, bigger plates on the back and snout, keratin plates on the feet"""
-    f1, f2 = cells(P, (26.0 + 28.0 * smooth(3.3, 3.8, P[:, 1]))[:, None], 31)
+    f1, f2 = cells(P, (26.0 + 28.0 * smooth(3.1, 3.5, P[:, 1]))[:, None], 31)
     small = smooth(0.0, 0.35, f2 - f1)                       # 1 inside a scale, 0 in the crevice
     small = small * (0.85 + 0.15 * smooth(0.5, 0.0, f1))
     g1, g2 = cells(P, 9.0, 32)
     big = smooth(0.0, 0.25, g2 - g1)
     top = smooth(0.2, 0.8, N[:, 2])
-    head = smooth(3.4, 3.8, P[:, 1]) * top
+    head = smooth(3.15, 3.55, P[:, 1]) * top
     feet = smooth(0.9, 0.5, P[:, 2]) * (np.abs(P[:, 0]) > 0.4)
     h = small * (1 - 0.6 * np.maximum(top * 0.5, head)) + big * np.maximum(top * 0.5, head) * 0.9
     k1, k2 = cells(P * np.array((1.0, 0.5, 1.0)), 12.0, 33)
@@ -528,19 +566,27 @@ def dino_colour(ctx):
     P, N, ao = ctx["P"], ctx["N"], ctx["ao"]
     x, y, z = P.T
     C = lambda *c: np.array(c)
-    belly, flank, back, saddle = C(0.56, 0.47, 0.34), C(0.33, 0.27, 0.17), C(0.18, 0.15, 0.1), C(0.09, 0.075, 0.055)
+    # the reference: dark olive-brown back, grey-brown flanks, a pale grey belly and throat
+    belly, flank, back, saddle = C(0.52, 0.44, 0.32), C(0.36, 0.25, 0.13), C(0.17, 0.12, 0.06), C(0.08, 0.055, 0.03)
     up = smooth(-0.55, 0.35, N[:, 2] + 0.25 * (vnoise(P, 0.8, 41)))
     col = belly * (1 - up[:, None]) + flank * up[:, None]
     top = smooth(0.25, 0.85, N[:, 2] + 0.2 * vnoise(P, 1.1, 42))
     col = col * (1 - top[:, None]) + back * top[:, None]
     # broken dorsal saddles across the back and tail
     band = np.sin(y * 2.3 + 0.9 * vnoise(P, 0.9, 43) + 0.5 * np.sin(z * 1.3)) * 0.5 + 0.5
-    br = smooth(0.55, 0.8, band) * smooth(-0.05, 0.5, N[:, 2]) * (y < 3.2) * smooth(-6.9, -6.0, y)
+    br = smooth(0.55, 0.8, band) * smooth(-0.05, 0.5, N[:, 2]) * (y < 2.6) * smooth(-6.9, -6.0, y)
     br = br * smooth(0.25, 0.55, vnoise(P, 3.2, 44) * 0.5 + 0.5 + 0.3)
     col = col * (1 - 0.8 * br[:, None]) + saddle * 0.8 * br[:, None]
-    # head: warm rust on top, dark mask round the eyes, pale lip line and throat
-    hd = smooth(3.25, 3.7, y)
-    col = col * (1 - 0.55 * (hd * top)[:, None]) + C(0.42, 0.24, 0.15) * 0.55 * (hd * top)[:, None]
+    # head: a faint warm cast on top, orange rugose brow bosses, dark mask round the eyes, pale lip line
+    hd = smooth(3.1, 3.5, y)
+    col = col * (1 - 0.25 * (hd * top)[:, None]) + C(0.3, 0.2, 0.12) * 0.25 * (hd * top)[:, None]
+    for s in (1, -1):
+        bp = brow_pts[s]
+        dmin = np.full(len(P), 9.0)
+        for c in bp:
+            dmin = np.minimum(dmin, np.linalg.norm(P - c, axis=1))
+        m = smooth(0.11, 0.04, dmin) * (1 + 0.25 * vnoise(P, 14.0, 47))
+        col = col * (1 - np.clip(m, 0, 1)[:, None]) + C(0.6, 0.3, 0.08) * np.clip(m, 0, 1)[:, None]
     for s in (1, -1):
         e = np.array(EYE(s))
         m = np.exp(-np.sum((P - e) ** 2 * np.array((4, 1.2, 4)), 1) / 0.03)
@@ -553,11 +599,9 @@ def dino_colour(ctx):
     dust = smooth(0.35, 0.05, z)
     col = col * (1 - 0.45 * dust[:, None]) + C(0.5, 0.44, 0.35) * 0.45 * dust[:, None]
     # scales: crevices darker, scale tops a touch lighter; mottling
-    h = scale_relief(P, N)
-    col = col * (0.8 + 0.24 * h)[:, None]
     # nostrils: dark
     for s in (1, -1):
-        m = np.exp(-np.sum((P - np.array((s * 0.19, 5.27, 3.97))) ** 2 * np.array((3, 1, 2.5)), 1) / 0.004)
+        m = np.exp(-np.sum((P - np.array(NOSTRIL(s))) ** 2 * np.array((3, 1, 2.5)), 1) / 0.004)
         col = col * (1 - 0.8 * m[:, None]) + C(0.04, 0.03, 0.025) * 0.8 * m[:, None]
     col = col * (1 + 0.16 * vnoise(P, 2.4, 45))[:, None] * (1 + 0.06 * vnoise(P, 9.0, 46))[:, None]
     return np.clip(col, 0.02, 1)
@@ -584,9 +628,7 @@ def paint(ob, size, png, custom, glow=False):
 TEX = os.path.join(HERE, "tex")
 os.makedirs(TEX, exist_ok=True)
 col_body = paint(body, 2048, os.path.join(TEX, "TRex_Color.png"), dino_colour)
-hgt_body = paint(body, 2048, os.path.join(TEX, "TRex_Height.png"), height_paint, glow=True)
 col_jaw = paint(jaw, 1024, os.path.join(TEX, "TRexJaw_Color.png"), dino_colour)
-hgt_jaw = paint(jaw, 1024, os.path.join(TEX, "TRexJaw_Height.png"), height_paint, glow=True)
 
 
 # ------------------------------------------------------------------ materials
@@ -604,33 +646,70 @@ def node_mat(name):
     return m, nt, bsdf
 
 
-def skin_material(name, col_img, hgt_img):
+def skin_material(name, col_img, ob):
+    """painted colour map + scales generated IN THE SHADER from rest-pose 3D coordinates (Generated, scaled to metres).
+    A painted height map shows every UV seam as a bump ridge (it read as a lidded pit on the neck); 3D scales have no
+    seams and stay glued to the skin while the rig moves."""
     m, nt, bsdf = node_mat(name)
     L = nt.links.new
-    ci = nt.nodes.new("ShaderNodeTexImage")
+    N = nt.nodes.new
+    ci = N("ShaderNodeTexImage")
     ci.image = col_img
-    hi_ = nt.nodes.new("ShaderNodeTexImage")
-    hi_.image = hgt_img
-    hi_.image.colorspace_settings.name = "Non-Color"
-    L(ci.outputs["Color"], bsdf.inputs["Base Color"])
-    b1 = nt.nodes.new("ShaderNodeBump")
-    b1.inputs["Strength"].default_value = 0.55
+    bb = [ob.matrix_world @ Vector(c) for c in ob.bound_box]
+    lo = Vector((min(v.x for v in bb), min(v.y for v in bb), min(v.z for v in bb)))
+    dims = Vector((max(v.x for v in bb), max(v.y for v in bb), max(v.z for v in bb))) - lo
+    tc = N("ShaderNodeTexCoord")
+    vm = N("ShaderNodeVectorMath")
+    vm.operation = "MULTIPLY"
+    vm.inputs[1].default_value = dims
+    L(tc.outputs["Generated"], vm.inputs[0])
+    sep = N("ShaderNodeSeparateXYZ")
+    L(tc.outputs["Generated"], sep.inputs[0])
+    sc = N("ShaderNodeMapRange")  # finer scales on the head
+    sc.interpolation_type = "SMOOTHSTEP"
+    sc.inputs["From Min"].default_value = (3.1 - lo.y) / dims.y
+    sc.inputs["From Max"].default_value = (3.5 - lo.y) / dims.y
+    sc.inputs["To Min"].default_value = 24.0
+    sc.inputs["To Max"].default_value = 44.0
+    L(sep.outputs["Y"], sc.inputs["Value"])
+    vo = N("ShaderNodeTexVoronoi")
+    vo.voronoi_dimensions = "3D"
+    vo.feature = "DISTANCE_TO_EDGE"
+    vo.inputs["Randomness"].default_value = 0.9
+    L(vm.outputs["Vector"], vo.inputs["Vector"])
+    L(sc.outputs["Result"], vo.inputs["Scale"])
+    h = N("ShaderNodeMapRange")  # 1 on a scale, 0 in the crevice between scales
+    h.interpolation_type = "SMOOTHSTEP"
+    h.inputs["From Max"].default_value = 0.09
+    L(vo.outputs["Distance"], h.inputs["Value"])
+    b1 = N("ShaderNodeBump")
+    b1.inputs["Strength"].default_value = 0.45
     b1.inputs["Distance"].default_value = 0.012
-    L(hi_.outputs["Color"], b1.inputs["Height"])
-    noi = nt.nodes.new("ShaderNodeTexNoise")
+    L(h.outputs["Result"], b1.inputs["Height"])
+    noi = N("ShaderNodeTexNoise")
     noi.inputs["Scale"].default_value = 60.0
     noi.inputs["Detail"].default_value = 8.0
-    b2 = nt.nodes.new("ShaderNodeBump")
+    b2 = N("ShaderNodeBump")
     b2.inputs["Strength"].default_value = 0.15
     b2.inputs["Distance"].default_value = 0.004
     L(noi.outputs["Fac"], b2.inputs["Height"])
     L(b1.outputs["Normal"], b2.inputs["Normal"])
     L(b2.outputs["Normal"], bsdf.inputs["Normal"])
-    # scale tops a little glossier than the crevices: dry skin, not plastic
-    rr = nt.nodes.new("ShaderNodeMapRange")
-    rr.inputs["To Min"].default_value = 0.86
-    rr.inputs["To Max"].default_value = 0.62
-    L(hi_.outputs["Color"], rr.inputs["Value"])
+    dk = N("ShaderNodeMapRange")  # crevices darker
+    dk.inputs["To Min"].default_value = 0.78
+    dk.inputs["To Max"].default_value = 1.04
+    L(h.outputs["Result"], dk.inputs["Value"])
+    mul = N("ShaderNodeMix")
+    mul.data_type = "RGBA"
+    mul.blend_type = "MULTIPLY"
+    mul.inputs["Factor"].default_value = 1.0
+    L(ci.outputs["Color"], mul.inputs[6])
+    L(dk.outputs["Result"], mul.inputs[7])
+    L(mul.outputs[2], bsdf.inputs["Base Color"])
+    rr = N("ShaderNodeMapRange")  # scale tops a little glossier than the crevices: dry skin, not plastic
+    rr.inputs["To Min"].default_value = 0.88
+    rr.inputs["To Max"].default_value = 0.64
+    L(h.outputs["Result"], rr.inputs["Value"])
     L(rr.outputs[0], bsdf.inputs["Roughness"])
     bsdf.inputs["Specular IOR Level"].default_value = 0.4
     bsdf.inputs["Subsurface Weight"].default_value = 0.05
@@ -667,9 +746,9 @@ def eye_material():
     els[1].position = 0.55
     els[1].color = (0.05, 0.03, 0.01, 1)
     e = els.new(0.72)
-    e.color = (0.3, 0.14, 0.02, 1)
+    e.color = (0.35, 0.12, 0.01, 1)
     e3 = els.new(0.86)
-    e3.color = (0.5, 0.28, 0.05, 1)
+    e3.color = (0.62, 0.3, 0.03, 1)
     e2 = els.new(0.9)
     e2.color = (0.01, 0.01, 0.01, 1)
     els[-1].position = 1.0
@@ -681,19 +760,19 @@ def eye_material():
     return m
 
 
-body.data.materials.append(skin_material("TRexSkin", col_body, hgt_body))
+body.data.materials.append(skin_material("TRexSkin", col_body, body))
 mouth = flat_material("TRexMouth", (0.3, 0.08, 0.08), 0.4)
 body.data.materials.append(mouth)
-jaw.data.materials.append(skin_material("TRexSkinJaw", col_jaw, hgt_jaw))
+jaw.data.materials.append(skin_material("TRexSkinJaw", col_jaw, jaw))
 jaw.data.materials.append(mouth)
 # mouth lining: the skull's underside inside the lips, the jaw's top inside the lips
 for ob, sign in ((body, -1), (jaw, 1)):
     me = ob.data
     for p in me.polygons:
         c = p.center
-        if c.y < 3.55 or c.y > 5.2:
+        if c.y < 3.5 or c.y > SNOUT_Y - 0.12:
             continue
-        zc, w, h = (skull_at if sign < 0 else jaw_at)(min(max(c.y, 3.4), 5.4))
+        zc, w, h = (skull_at if sign < 0 else jaw_at)(min(max(c.y, 3.3), SNOUT_Y))
         if p.normal.z * sign > 0.5 and abs(c.x) < w * 0.66 and (c.z < zc if sign < 0 else c.z > zc):
             p.material_index = 1
 teethU.data.materials.append(flat_material("Tooth", (0.72, 0.65, 0.5), 0.45))
@@ -728,11 +807,11 @@ def bone(name, head, tail, parent=None, connect=False, deform=True):
 bone("Root", V(0, -0.4, 0), V(0, 0.6, 0), deform=False)
 bone("Hips", V(0, -0.5, 3.5), V(0, 0.4, 3.45), "Root")
 bone("Spine1", V(0, 0.4, 3.45), V(0, 1.4, 3.36), "Hips", True)
-bone("Spine2", V(0, 1.4, 3.36), V(0, 2.3, 3.4), "Spine1", True)
-bone("Neck1", V(0, 2.3, 3.4), V(0, 2.95, 3.72), "Spine2", True)
-bone("Neck2", V(0, 2.95, 3.72), V(0, 3.5, 4.05), "Neck1", True)
-bone("Head", V(0, 3.5, 4.05), V(0, 5.3, 3.85), "Neck2", True)
-bone("Jaw", HINGE, V(0, 5.3, 3.52), "Head")
+bone("Spine2", V(0, 1.4, 3.36), V(0, 2.1, 3.5), "Spine1", True)
+bone("Neck1", V(0, 2.1, 3.5), V(0, 2.55, 3.86), "Spine2", True)
+bone("Neck2", V(0, 2.55, 3.86), V(0, 3.0, 4.24), "Neck1", True)
+bone("Head", V(0, 3.0, 4.24), V(0, SNOUT_Y - 0.1, 4.14), "Neck2", True)
+bone("Jaw", HINGE, V(0, SNOUT_Y - 0.1, 3.8), "Head")
 tail = [V(0, -0.5, 3.5), V(0, -1.6, 3.55), V(0, -2.7, 3.42), V(0, -3.8, 3.12), V(0, -4.9, 2.8), V(0, -6.0, 2.43), V(0, -7.2, 2.06)]
 for i in range(6):
     bone(f"Tail{i + 1}", tail[i], tail[i + 1], "Hips" if i == 0 else f"Tail{i}", i > 0)
@@ -741,9 +820,9 @@ for s, sx in ((1, "R"), (-1, "L")):
     bone("Shin" + sx, V(s * XL, 0.3, 1.92), V(s * XL, -0.56, 0.72), "Thigh" + sx, True)
     bone("Meta" + sx, V(s * XL, -0.56, 0.72), BALL(s), "Shin" + sx, True)
     bone("Toe" + sx, BALL(s), BALL(s) + V(0, 0.75, 0), "Meta" + sx, True)
-    bone("Arm" + sx, V(s * 0.6, 1.78, 2.8), V(s * 0.72, 2.07, 2.35), "Spine2")
-    bone("Forearm" + sx, V(s * 0.72, 2.07, 2.35), V(s * 0.67, 2.48, 2.44), "Arm" + sx, True)
-    bone("Hand" + sx, V(s * 0.67, 2.48, 2.44), V(s * 0.67, 2.7, 2.35), "Forearm" + sx, True)
+    bone("Arm" + sx, ARM(s, 0.6, 1.78, 2.8), ARM(s, 0.72, 2.07, 2.35), "Spine2")
+    bone("Forearm" + sx, ARM(s, 0.72, 2.07, 2.35), ARM(s, 0.67, 2.48, 2.44), "Arm" + sx, True)
+    bone("Hand" + sx, ARM(s, 0.67, 2.48, 2.44), ARM(s, 0.67, 2.7, 2.35), "Forearm" + sx, True)
     bone("FootIK" + sx, BALL(s), BALL(s) + V(0, 0.75, 0), deform=False)
     bone("Pole" + sx, V(s * XL, 3.2, 1.92), V(s * XL, 3.6, 1.92), "Root", deform=False)
 bpy.ops.object.mode_set(mode="OBJECT")
