@@ -294,3 +294,7 @@ Full notes and playtest results are in `docs/GAMEPLAY.md`.
   Gotchas: QuadriFlow collapsed the tail (use a voxel cage); a lid ring must be perpendicular to the gaze or it buries
   the eye; the lower jaw must sit inside the upper lip line or it reads as a sausage; toe curl must ease in slower
   than the foot lift or claws clip the ground.
+- v3 (same day): Chandler sent a reference painting and flagged the neck-to-head transition and proportions. Rebuilt
+  as one tail-to-snout loft (round -> skull sections), reference proportions (short deep head, S-neck, deep chest,
+  proud thighs, slim tail), rig re-fitted, same clips. Gotchas: loft rings fold on the inside of a sharp bend (use
+  planar sections); painted height maps bump at every UV seam (use 3D shader scales).
