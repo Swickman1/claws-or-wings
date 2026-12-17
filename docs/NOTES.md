@@ -1,6 +1,11 @@
 
 # Claws or Wings: notes (Rook)
 
+> **SHELVED 2026-12-17.** Chandler: "we are going to restart the game and do something else, can we scrap this
+> project". All work stopped. Final state = `main` at 4997fc3 (T-Rex v3, Pteranodon v3, fly-or-die gameplay,
+> place 134644699150330 "fly or die"). Nothing was deleted: repo, branches and the Roblox place are kept until
+> Chandler confirms deletion.
+
 ## 2026-12-15: kit scaffold, evolve cards, XP bar
 - The project folder is now a RobloxKit game (`new.js`, systems UiPack, Audio, Hud + core). Place "fly or die"
   134644699150330, owner user 10093357044. Serve 35642, sync 35643.
@@ -348,3 +353,21 @@ Full notes and playtest results are in `docs/GAMEPLAY.md`.
     - All procedural textures read the rest-position attribute, so nothing swims when the rig moves.
   - Check every clip on a contact sheet (every 2nd–4th frame), not only the stance sheet: the landing problem only
     showed in 3 frames.
+## 2026-12-16: final transformations, new modelling standard (T-Rex: Atlas, Pteranodon: Rook)
+- Chandler: T-Rex + flying dinosaur as the final transformations, rigged for animation, videos of each clip, and
+  "ignore our current modeling styling, we need to set a new standard". Spec and commands: `art/dinos/README.md`.
+- T-Rex done in Blender 5.3: `art/dinos/TRex/` (build script, TRex.blend, 5 MP4s, sheet, 19.3k-tri game FBX).
+  Not in Studio yet: the game still swaps code-posed Motor6D bodies (AnimalMotionController); a skinned dino needs
+  the Roblox 3D importer + an Animator path. TODO once both dinos are approved: tier 7 in AnimalConfig, import, clips.
+- Gotchas: loft rings need parallel transport; Generated coords (scaled by the bbox) keep procedural skin stuck to a
+  deforming mesh; turn the Jaw bone's deform off before auto weights when the jaw is a separate mesh.
+- v2 (same day): Chandler rejected v1's look ("should be leveraging rook's building skills ... semi-realistic";
+  animations approved). Rebuilt on Rook's lightkit painter + an all-quad cage over a detailed sculpt, rendered in a
+  photo sky / scanned ground. Paid image-to-3D (Meshy) was declined by Chandler: stay on scripted builds.
+  Gotchas: QuadriFlow collapsed the tail (use a voxel cage); a lid ring must be perpendicular to the gaze or it buries
+  the eye; the lower jaw must sit inside the upper lip line or it reads as a sausage; toe curl must ease in slower
+  than the foot lift or claws clip the ground.
+- v3 (same day): Chandler sent a reference painting and flagged the neck-to-head transition and proportions. Rebuilt
+  as one tail-to-snout loft (round -> skull sections), reference proportions (short deep head, S-neck, deep chest,
+  proud thighs, slim tail), rig re-fitted, same clips. Gotchas: loft rings fold on the inside of a sharp bend (use
+  planar sections); painted height maps bump at every UV seam (use 3D shader scales).
