@@ -3,7 +3,8 @@
 	off cooldown looks for a smaller-tier animal in its reach and locks on: both get "PreyWarn"
 	{ Eater, Prey, Time }, and Warn seconds later the bite lands only if the prey is still in reach and in front
 	of the eater. A bitten animal gets Escape seconds in which nothing can bite it (attribute EscapeUntil).
-	A kill pays the eater through GrowService.Give (nothing for the same player again within RepeatKill); the
+	Only the bite that kills pays the eater, through GrowService.Give (nothing for the same player again within
+	RepeatKill of the last kill of them, paid or not); the
 	victim's own death drop is GrowService's.
 	Shielded (EvolveShield, SpawnShieldUntil) or choosing (ReadyToEvolve) animals are skipped as prey; a fresh
 	character spawns on the spawn furthest from its predators with Spawn.Shield seconds of SpawnShieldUntil,
@@ -34,7 +35,6 @@ type Actor = { Owner: Instance, Player: Player?, Model: Model, Root: BasePart, H
 
 local lastBite: { [Instance]: number } = {} -- eater owner -> when its last bite landed or missed
 local pending: { [Instance]: { Prey: Instance, At: number } } = {} -- eater owner -> the bite it is winding up
-local lastBiter: { [Humanoid]: Player } = {} -- victim -> the player who bit it last
 local kills: { [Player]: { [number]: number } } = {} -- eater -> victim UserId -> when it last paid
 
 local function serverNow(): number
@@ -100,8 +100,8 @@ end
 
 local function inFront(eater: Actor, prey: Actor): boolean
 	local to = (prey.Root.Position - eater.Root.Position) * Vector3.new(1, 0, 1)
-	if to.Magnitude < 1 then
-		return true -- on top of each other
+	if to.Magnitude < 1e-3 then
+		return true -- exactly on top of each other: no direction to judge
 	end
 	local look = eater.Root.CFrame.LookVector * Vector3.new(1, 0, 1)
 	return look.Magnitude > 0 and look.Unit:Dot(to.Unit) >= Config.Front
@@ -117,6 +117,8 @@ local function fitHealth(owner: Instance, model: Model?)
 	end
 end
 
+-- A kill of the same player within RepeatKill seconds of the last one pays nothing. Every kill restarts the clock,
+-- paid or not, so farming at 0, 55 and 61 s pays once (Codex review).
 local function pays(eater: Player, victim: Player?): boolean
 	if not victim then
 		return true
@@ -124,31 +126,22 @@ local function pays(eater: Player, victim: Player?): boolean
 	local list = kills[eater] or {}
 	kills[eater] = list
 	local last = list[victim.UserId]
-	if last and os.clock() - last < Config.RepeatKill then
-		return false
-	end
 	list[victim.UserId] = os.clock()
-	return true
+	return not (last and os.clock() - last < Config.RepeatKill)
 end
 
-local function watch(humanoid: Humanoid)
-	humanoid.Died:Once(function()
-		local eater = lastBiter[humanoid]
-		lastBiter[humanoid] = nil
-		local model = humanoid.Parent
-		local victimPlayer = model and Players:GetPlayerFromCharacter(model)
-		local owner = victimPlayer or model
-		local victim = owner and animalOf(owner)
-		if eater and eater.Parent and victim and pays(eater, victimPlayer) then
-			GrowService.Give(eater, math.floor(GrowConfig.Need[victim.tier] * Config.KillXp))
-			DataService.AddCash(eater, ShopConfig.KillCoins * victim.tier)
-		end
-	end)
-	humanoid.AncestryChanged:Connect(function()
-		if not humanoid:IsDescendantOf(game) then
-			lastBiter[humanoid] = nil
-		end
-	end)
+-- Every bite goes through here. Only the bite that kills pays the eater: an animal that is bitten and then dies of
+-- something else pays nobody (Codex review).
+local function bite(eater: Actor, prey: Actor)
+	prey.Owner:SetAttribute("EscapeUntil", serverNow() + Config.Escape)
+	prey.Humanoid:TakeDamage(eater.Animal.bite * Config.HealthPer)
+	if prey.Humanoid.Health > 0 or not eater.Player then
+		return
+	end
+	if pays(eater.Player, prey.Player) then
+		GrowService.Give(eater.Player, math.floor(GrowConfig.Need[prey.Animal.tier] * Config.KillXp))
+		DataService.AddCash(eater.Player, ShopConfig.KillCoins * prey.Animal.tier)
+	end
 end
 
 local function actors(): { Actor }
@@ -181,16 +174,14 @@ end
 
 -- The wound-up bite lands, or misses if the prey got out of reach, behind the eater, or under protection.
 local function land(eater: Actor, byOwner: { [Instance]: Actor })
-	local bite = pending[eater.Owner]
+	local windup = pending[eater.Owner]
 	pending[eater.Owner] = nil
 	lastBite[eater.Owner] = os.clock()
-	local prey = byOwner[bite.Prey]
+	local prey = byOwner[windup.Prey]
 	if not (prey and grounded(eater) and inReach(eater, prey) and inFront(eater, prey) and biteable(prey)) then
 		return
 	end
-	lastBiter[prey.Humanoid] = eater.Player
-	prey.Owner:SetAttribute("EscapeUntil", serverNow() + Config.Escape)
-	prey.Humanoid:TakeDamage(eater.Animal.bite * Config.HealthPer)
+	bite(eater, prey)
 end
 
 local function tick()
@@ -200,11 +191,11 @@ local function tick()
 	for _, a in list do
 		byOwner[a.Owner] = a
 	end
-	for owner, bite in pending do
+	for owner, windup in pending do
 		local eater = byOwner[owner]
 		if not eater then
 			pending[owner] = nil
-		elseif now >= bite.At then
+		elseif now >= windup.At then
 			land(eater, byOwner)
 		end
 	end
@@ -217,9 +208,7 @@ local function tick()
 					eater.Owner:SetAttribute("PounceUntil", nil)
 					eater.Owner:SetAttribute("SpawnShieldUntil", nil)
 					lastBite[eater.Owner] = now
-					lastBiter[prey.Humanoid] = eater.Player
-					prey.Owner:SetAttribute("EscapeUntil", serverNow() + Config.Escape)
-					prey.Humanoid:TakeDamage(eater.Animal.bite * Config.HealthPer)
+					bite(eater, prey)
 					break
 				end
 			end
@@ -272,7 +261,6 @@ local function onCharacter(owner: Instance, model: Model)
 	if not humanoid then
 		return
 	end
-	watch(humanoid :: Humanoid)
 	task.defer(fitHealth, owner, model)
 	if owner:IsA("Player") then
 		owner:SetAttribute("SpawnShieldUntil", serverNow() + Config.Spawn.Shield)
